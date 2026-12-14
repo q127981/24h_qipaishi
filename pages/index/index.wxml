@@ -1023,3 +1023,39 @@
     </view>
   </view>
 </van-dialog>
+
+<!-- 开门与续费共用的订单快捷操作弹窗 -->
+<van-popup round position="bottom" show="{{ orderPickerShow }}" bind:close="onOrderPickerClose" safe-area-inset-bottom>
+  <view class="orderPicker">
+    <view class="orderPicker-handle"></view>
+    <view class="orderPicker-header">
+      <view class="orderPicker-title">{{orderAction === 'renew' ? '订单续费' : '快捷开门'}}</view>
+      <view class="orderPicker-count">{{unfinishedOrders.length}} 个订单</view>
+    </view>
+    <view class="orderPicker-subtitle">核对门店与房间，点击右侧按钮即可</view>
+    <scroll-view scroll-y class="orderPicker-list" style="height: {{unfinishedOrders.length * 220}}rpx;" wx:if="{{orderPickerShow}}">
+      <view class="orderPicker-card" wx:for="{{unfinishedOrders}}" wx:key="orderNo">
+        <view class="orderPicker-info">
+          <view class="orderPicker-store-name">{{item.storeName || '门店'}}</view>
+          <view class="orderPicker-room-row">
+            <view class="orderPicker-room-name">{{item.roomName || '房间'}}</view>
+            <view class="orderPicker-status {{item.status == 1 ? 'orderPicker-status-active' : ''}}">{{item.status == 1 ? '进行中' : '未开始'}}</view>
+          </view>
+          <view class="orderPicker-time"><text class="orderPicker-time-label">开始</text>{{item.startTimeText}}</view>
+          <view class="orderPicker-time"><text class="orderPicker-time-label">结束</text>{{item.endTimeText}}</view>
+        </view>
+        <view class="orderPicker-actions">
+          <block wx:if="{{orderAction === 'openDoor'}}">
+            <button class="orderPicker-action orderPicker-action-outline" hover-class="orderPicker-action-hover" data-order-no="{{item.orderNo}}" data-action="store" bind:tap="onOrderActionTap">开大门</button>
+            <button class="orderPicker-action orderPicker-action-primary" hover-class="orderPicker-action-hover" data-order-no="{{item.orderNo}}" data-action="room" bind:tap="onOrderActionTap">开门通电</button>
+          </block>
+          <button wx:else class="orderPicker-action orderPicker-action-primary" hover-class="orderPicker-action-hover" data-order-no="{{item.orderNo}}" data-action="renew" bind:tap="onOrderActionTap">去续费</button>
+        </view>
+      </view>
+    </scroll-view>
+    <button class="orderPicker-cancel" hover-class="orderPicker-cancel-hover" bind:tap="onOrderPickerClose">关闭</button>
+  </view>
+</van-popup>
+
+<!-- 自定义 tabBar 占位，避免页面底部内容被遮挡 -->
+<view class="tabbar-placeholder"></view>

@@ -281,6 +281,7 @@ Page({
         "mtId": formData.mtId,
         "dyId": formData.dyId,
         "ksId": formData.ksId,
+        "plId": formData.plId,
         "enableRoom": formData.enableRoom,
         // enable                           //是否启用	
       },

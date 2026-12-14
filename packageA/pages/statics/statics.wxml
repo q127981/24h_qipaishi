@@ -29,9 +29,13 @@
           <view class="price2">{{businfo.orderCount}}</view>
         </view>
         <view class="item">
+          <view class="label color-primary">代下单</view>
+          <view class="price2">{{businfo.adminMoney}}</view>
+        </view>
+        <!-- <view class="item">
           <view class="label color-primary">用户数</view>
           <view class="price2">{{businfo.userCount}}</view>
-        </view>
+        </view> -->
       </view>
       <view class="line">
       
@@ -44,9 +48,10 @@
           <view class="price2">{{businfo.dyMoney}}</view>
         </view>
         <view class="item">
-          <view class="label color-primary">代下单</view>
-          <view class="price2">{{businfo.adminMoney}}</view>
+          <view class="label color-primary">平台团购</view>
+          <view class="price2">{{businfo.ptMoney}}</view>
         </view>
+       
         <!-- <view class="item">
           <view class="label color-primary">快手</view>
           <view class="price2">{{businfo.ksMoney}}</view>
@@ -62,7 +67,7 @@
           <view class="price2">{{businfo.ydMoney}}</view>
         </view>
         <view class="item">
-          <view class="label color-primary">平台订单</view>
+          <view class="label color-primary">扫码机订单</view>
           <view class="price2">{{businfo.plMoney}}</view>
         </view>
       </view>

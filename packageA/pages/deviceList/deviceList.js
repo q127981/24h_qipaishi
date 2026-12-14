@@ -2,6 +2,7 @@ const app = getApp();
 var http = require("../../../utils/http");
 var lock = require("../../../utils/lock");
 var util = require("../../../utils/util");
+var acControl = require("../../../utils/acControl.js");
 Page({
   /**
    * 页面的初始数据
@@ -12,32 +13,25 @@ Page({
     storeName: "",
     roomList: [],
     roomIndex: "",
-    deviceTypes: [
-      { value: "", text: "请选择类型" },
-      { value: 1, text: "磁力锁门禁" },
-      { value: 2, text: "空开" },
-      { value: 7, text: "插座" },
-      { value: 3, text: "云喇叭" },
-      { value: 10, text: "云喇叭(语音款)" },
-      { value: 4, text: "灯具" },
-      { value: 5, text: "智能锁" },
-      { value: 6, text: "网关" },
-      { value: 13, text: "三路控制器" },
-      { value: 14, text: "AI锁球器" },
-      { value: 16, text: "计时器" },
-      { value: 8, text: "锁球器控制器（12V）" },
-      { value: 9, text: "人脸门禁机" },
-      { value: 11, text: "二维码识别器" },
-      { value: 12, text: "红外控制器" },
-      { value: 17, text: "点歌机" },
-    ],
+    //设备类型清单统一取自 utils/util.js（含智能BOX），新增类型只需改 util.js
+    deviceTypes: [{ value: "", text: "请选择类型" }].concat(util.getDeviceTypeOptions()),
     deviceTypeIndex: "",
     deviceType: "",
+    //设备类型平铺选择面板
+    showTypePanel: false,
+    deviceTypeLabel: "设备类型",
+    //房间平铺选择面板
+    showRoomPanel: false,
+    roomLabel: "房间",
+    //添加设备弹窗内联平铺
+    showAddType: false,
+    showAddRoom: false,
     deviceList: [],
     isIpx: app.globalData.isIpx ? true : false,
     pageNo: 1,
-    pageSize: 10,
+    pageSize: 20,
     canLoadMore: true,
+    loadingList: false,
     showAdd: false,
     deviceSn: "",
     shareDevice: false,
@@ -53,6 +47,17 @@ Page({
     showQrConfig: false,
     qrHour: "",
     qrPrice: "",
+    //空调控制状态（智能BOX/三路控制器/智能语音喇叭）
+    kongtiaoShow: false,
+    acRoomId: "",
+    //智能调档模块档位配置
+    showGearConfig: false,
+    gearDeviceId: "",
+    gearPlays: [],
+    gearTabIndex: 0,
+    gearGrid: [],
+    gearCurrentType: 0,
+    gearSaving: false,
   },
 
   /**
@@ -108,12 +113,12 @@ Page({
    */
   onReachBottom() {
     let that = this;
-    if (that.data.canLoadMore) {
-      that.getDeviceList("");
-    } else {
-      wx.showToast({
-        title: "我是有底线的...",
-      });
+    that.loadMore();
+  },
+  // 加载更多（触底或点击底部提示都会调用）
+  loadMore() {
+    if (this.data.canLoadMore && !this.data.loadingList) {
+      this.getDeviceList("");
     }
   },
 
@@ -172,19 +177,26 @@ Page({
     let that = this;
     if (app.globalData.isLogin) {
       if (e == "refresh") {
-        //刷新，page变为1
+        //刷新，page变为1（并强制解除上一次请求的锁，否则筛选/下拉会被拦截成空列表）
         that.setData({
           deviceList: [],
           pageNo: 1,
           canLoadMore: true,
+          loadingList: false,
         });
       }
+      //防止上拉连续触发导致重复请求同一页、列表重复
+      if (that.data.loadingList) return;
+      var reqPage = that.data.pageNo;
+      that.setData({
+        loadingList: true,
+      });
       http.request(
         "/member/device/getDevicePage",
         "1",
         "post",
         {
-          pageNo: that.data.pageNo,
+          pageNo: reqPage,
           pageSize: that.data.pageSize,
           type: that.data.deviceType,
           storeId: that.data.storeId,
@@ -193,31 +205,25 @@ Page({
         app.globalData.userDatatoken.accessToken,
         "",
         function success(info) {
+          that.setData({
+            loadingList: false,
+          });
           if (info.code == 0) {
-            if (info.data.list.length === 0) {
+            var list = info.data.list || [];
+            if (list.length === 0) {
               that.setData({
                 canLoadMore: false,
               });
             } else {
-              //有数据
-              info.data.list.forEach((item, index) => {
+              list.forEach((item) => {
                 item.typeName = util.getDeviceTypeName(item.type);
               });
-              if (that.data.deviceList) {
-                //列表已有数据  那么就追加
-                let arr = that.data.deviceList;
-                let arrs = arr.concat(info.data.list);
-                that.setData({
-                  deviceList: arrs,
-                  pageNo: that.data.pageNo + 1,
-                  canLoadMore: arrs.length < info.data.total,
-                });
-              } else {
-                that.setData({
-                  deviceList: info.data.list,
-                  pageNo: that.data.pageNo + 1,
-                });
-              }
+              var arrs = that.data.deviceList.concat(list);
+              that.setData({
+                deviceList: arrs,
+                pageNo: reqPage + 1,
+                canLoadMore: arrs.length < info.data.total,
+              });
             }
           } else {
             wx.showModal({
@@ -226,38 +232,54 @@ Page({
             });
           }
         },
-        function fail(info) {}
+        function fail(info) {
+          that.setData({
+            loadingList: false,
+          });
+        }
       );
     }
   },
-  //房间下拉菜单发生变化
-  roomDropdown(event) {
-    this.data.roomList.map((it) => {
-      if (it.value === event.detail) {
-        this.setData({
-          roomId: it.value,
-        });
-      }
+  //筛选平铺面板：展开/收起（互斥）
+  toggleRoomPanel() {
+    this.setData({
+      showRoomPanel: !this.data.showRoomPanel,
+      showTypePanel: false,
+    });
+  },
+  toggleTypePanel() {
+    this.setData({
+      showTypePanel: !this.data.showTypePanel,
+      showRoomPanel: false,
+    });
+  },
+  closePanels() {
+    this.setData({
+      showRoomPanel: false,
+      showTypePanel: false,
+    });
+  },
+  //筛选平铺面板：选中房间（"" 为全部房间）
+  pickRoom(e) {
+    const value = e.currentTarget.dataset.value;
+    const target = this.data.roomList.find((it) => it.value === value);
+    this.setData({
+      roomId: value,
+      roomLabel: value === "" ? "房间" : target.text,
+      showRoomPanel: false,
     });
     this.getDeviceList("refresh");
   },
-  //类型下拉菜单发生变化
-  typeDropdown(event) {
-    let that = this;
-    this.data.deviceTypes.map((it) => {
-      if (it.value == event.detail) {
-        if (it.value == -1) {
-          that.setData({
-            deviceType: "",
-          });
-        } else {
-          that.setData({
-            deviceType: it.value,
-          });
-        }
-        that.getDeviceList("refresh");
-      }
+  //筛选平铺面板：选中某类型（"" 为全部）
+  pickType(e) {
+    const value = e.currentTarget.dataset.value;
+    const target = this.data.deviceTypes.find((it) => it.value === value);
+    this.setData({
+      deviceType: value,
+      deviceTypeLabel: value === "" ? "设备类型" : target.text,
+      showTypePanel: false,
     });
+    this.getDeviceList("refresh");
   },
   // 添加
   add() {
@@ -265,9 +287,17 @@ Page({
       showAdd: true,
     });
   },
-  bindDeviceTypeSelect: function (e) {
+  //添加设备弹窗：类型平铺展开/收起
+  toggleAddType() {
     this.setData({
-      deviceTypeIndex: e.detail.value,
+      showAddType: !this.data.showAddType,
+      showAddRoom: false,
+    });
+  },
+  pickAddType(e) {
+    this.setData({
+      deviceTypeIndex: e.currentTarget.dataset.index,
+      showAddType: false,
     });
   },
   bindStoreSelect: function (e) {
@@ -280,9 +310,17 @@ Page({
       that.getRoomListAdmin();
     }
   },
-  bindRoomSelect: function (e) {
+  //添加设备弹窗：房间平铺展开/收起
+  toggleAddRoom() {
     this.setData({
-      roomIndex: e.detail.value,
+      showAddRoom: !this.data.showAddRoom,
+      showAddType: false,
+    });
+  },
+  pickAddRoom(e) {
+    this.setData({
+      roomIndex: e.currentTarget.dataset.index,
+      showAddRoom: false,
     });
   },
   changeSwitchStatus: function () {
@@ -308,6 +346,14 @@ Page({
       return;
     }
     var deviceType = that.data.deviceTypes[that.data.deviceTypeIndex].value;
+    //蓝牙音箱必须绑定到房间
+    if (deviceType === 20 && (that.data.roomIndex === "" || that.data.roomIndex == 0)) {
+      wx.showToast({
+        title: "蓝牙音箱必须选择房间",
+        icon: "none",
+      });
+      return;
+    }
     var roomId = "";
     if (that.data.roomIndex != 0) {
       roomId = that.data.roomList[that.data.roomIndex].value;
@@ -856,6 +902,52 @@ Page({
       [field]: value,
     });
   },
+  //设备打开/关闭
+  deviceOpen(e) {
+    this.deviceControl(e.currentTarget.dataset.id, "on");
+  },
+  deviceClose(e) {
+    this.deviceControl(e.currentTarget.dataset.id, "off");
+  },
+  deviceControl(deviceId, cmd) {
+    var that = this;
+    var isOpen = cmd === "on";
+    wx.showLoading({
+      title: isOpen ? "正在打开…" : "正在关闭…",
+      mask: true,
+    });
+    http.request(
+      "/member/device/control",
+      "1",
+      "post",
+      {
+        deviceId: deviceId,
+        cmd: cmd,
+      },
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function success(info) {
+        wx.hideLoading();
+        if (info.code == 0) {
+          wx.showToast({
+            title: isOpen ? "已发送打开指令" : "已发送关闭指令",
+          });
+        } else {
+          wx.showModal({
+            content: info.msg,
+            showCancel: false,
+          });
+        }
+      },
+      function fail(info) {
+        wx.hideLoading();
+        wx.showToast({
+          title: "操作失败",
+          icon: "error",
+        });
+      }
+    );
+  },
   saveQrConfig() {
     var that = this;
     if (that.data.qrHour && that.data.qrPrice) {
@@ -897,4 +989,140 @@ Page({
       });
     }
   },
+
+  // ===== 空调控制（智能BOX/三路控制器/智能语音喇叭，交互与接口同 roomList） =====
+  showAcModal(e) {
+    var roomId = e.currentTarget.dataset.room;
+    if (!roomId) {
+      wx.showToast({
+        title: "该设备未绑定房间，无法控制空调",
+        icon: "none",
+      });
+      return;
+    }
+    this.setData({
+      kongtiaoShow: true,
+      acRoomId: roomId,
+    });
+  },
+  // 空调组件回调：关闭弹窗 / 上报控制指令
+  onAcClose() {
+    this.setData({ kongtiaoShow: false });
+  },
+  onAcAction(e) {
+    this.sendKongtiaoControl(e.detail.cmd);
+  },
+  sendKongtiaoControl(cmd) {
+    acControl.sendAcCommand("/member/store/controlKT", {
+      roomId: this.data.acRoomId,
+      cmd: cmd,
+    });
+  },
+  // 空调学习：弹窗内容待定，先占位
+  learnAc() {
+    // TODO: 空调学习弹窗内容待定，确定后替换此处交互
+    wx.showToast({
+      title: "空调学习功能开发中",
+      icon: "none",
+    });
+  },
+
+  // ===== 智能调档模块：档位玩法配置 =====
+  openGearConfig(e) {
+    var that = this;
+    var deviceId = e.currentTarget.dataset.id;
+    that.setData({
+      showGearConfig: true,
+      gearDeviceId: deviceId,
+      gearPlays: [],
+      gearGrid: [],
+      gearTabIndex: 0,
+      gearCurrentType: 0,
+    });
+    wx.showLoading({ title: "加载中..." });
+    http.request(
+      "/member/device/getGearConfig?deviceId=" + deviceId,
+      "1",
+      "get",
+      {},
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function success(info) {
+        wx.hideLoading();
+        if (info.code == 0) {
+          var plays = info.data.plays || [];
+          var index = 0;
+          for (var i = 0; i < plays.length; i++) {
+            if (plays[i].type === info.data.gearType) {
+              index = i;
+              break;
+            }
+          }
+          that.setData({
+            gearPlays: plays,
+            gearCurrentType: info.data.gearType || 0,
+            gearTabIndex: index,
+            gearGrid: plays[index] ? plays[index].gears : [],
+          });
+        } else {
+          that.setData({ showGearConfig: false });
+          wx.showModal({ content: info.msg, showCancel: false });
+        }
+      },
+      function fail() {
+        wx.hideLoading();
+        that.setData({ showGearConfig: false });
+        wx.showToast({ title: "加载失败", icon: "error" });
+      }
+    );
+  },
+  selectGearTab(e) {
+    var index = Number(e.currentTarget.dataset.index);
+    var play = this.data.gearPlays[index];
+    this.setData({
+      gearTabIndex: index,
+      gearGrid: play ? play.gears : [],
+    });
+  },
+  closeGearConfig() {
+    this.setData({
+      showGearConfig: false,
+      gearPlays: [],
+      gearGrid: [],
+    });
+  },
+  saveGearConfig() {
+    var that = this;
+    var play = that.data.gearPlays[that.data.gearTabIndex];
+    if (!play || that.data.gearSaving) {
+      return;
+    }
+    that.setData({ gearSaving: true });
+    http.request(
+      "/member/device/saveGearConfig",
+      "1",
+      "post",
+      {
+        deviceId: that.data.gearDeviceId,
+        gearType: play.type,
+      },
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function success(info) {
+        that.setData({ gearSaving: false });
+        if (info.code == 0) {
+          wx.showToast({ title: "已切换为" + play.name, icon: "success" });
+          that.closeGearConfig();
+          that.getDeviceList("refresh");
+        } else {
+          wx.showModal({ content: info.msg, showCancel: false });
+        }
+      },
+      function fail() {
+        that.setData({ gearSaving: false });
+        wx.showToast({ title: "保存失败", icon: "error" });
+      }
+    );
+  },
+  noop() {},
 });

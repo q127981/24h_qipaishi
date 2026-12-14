@@ -1,0 +1,271 @@
+.page {
+  min-height: 100vh;
+  padding: 20rpx 24rpx 40rpx;
+  box-sizing: border-box;
+  background: #F5F6F8;
+}
+
+/* 分区面板 */
+.panel {
+  margin-bottom: 20rpx;
+  padding: 0 24rpx 24rpx;
+  border-radius: 18rpx;
+  background: #FFFFFF;
+  box-shadow: 0 4rpx 14rpx rgba(31, 41, 55, 0.05);
+}
+
+.panel:last-child {
+  margin-bottom: 0;
+}
+
+/* 分区标题 */
+.block-head {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0 16rpx;
+}
+
+.bar {
+  width: 6rpx;
+  height: 28rpx;
+  margin-right: 12rpx;
+  border-radius: 4rpx;
+  background: #5AAB6E;
+}
+
+.block-title {
+  flex: 1;
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #1F2937;
+}
+
+.block-extra {
+  font-size: 22rpx;
+  color: #E0533F;
+}
+
+/* 点歌码开关 */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 20rpx;
+  border-radius: 12rpx;
+  background: #F7FBF8;
+}
+
+.switch-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: 16rpx;
+}
+
+.switch-title {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #1F2937;
+}
+
+.switch-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #9AA1AB;
+}
+
+/* 官方点歌二维码提示 */
+.tip-banner {
+  display: flex;
+  align-items: center;
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #FFF7E6;
+  border: 1rpx solid #FFE0A3;
+}
+
+.tip-icon {
+  flex-shrink: 0;
+  width: 30rpx;
+  height: 30rpx;
+  margin-right: 12rpx;
+  border-radius: 50%;
+  background: #F5A623;
+  color: #FFFFFF;
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 30rpx;
+  text-align: center;
+}
+
+.tip-text {
+  flex: 1;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #C77700;
+  line-height: 1.35;
+}
+
+/* 图片项 */
+.img-item {
+  padding: 18rpx 0;
+  border-top: 1rpx solid #F0F1F3;
+}
+
+.img-item:last-child {
+  padding-bottom: 0;
+}
+
+.img-head {
+  display: flex;
+  align-items: center;
+}
+
+.img-box {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 132rpx;
+  height: 74rpx;
+  overflow: hidden;
+  border-radius: 10rpx;
+  background: #F7F8FA;
+}
+
+.img {
+  width: 100%;
+  height: 100%;
+}
+
+.img-empty {
+  font-size: 22rpx;
+  color: #B7BDC6;
+}
+
+.img-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0 16rpx;
+}
+
+.img-label {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: #1F2937;
+}
+
+.img-tip {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: #9AA1AB;
+}
+
+.img-btn {
+  flex-shrink: 0;
+  padding: 10rpx 22rpx;
+  border: 1rpx solid #5AAB6E;
+  border-radius: 8rpx;
+  font-size: 23rpx;
+  color: #5AAB6E;
+}
+
+/* 设置区：网格 + 操作按钮收在同一卡片内 */
+.setting-box {
+  margin-top: 14rpx;
+  padding: 14rpx 16rpx 12rpx;
+  border-radius: 12rpx;
+  background: #F7FBF8;
+}
+
+.setting-grid {
+  display: flex;
+}
+
+.setting-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.setting-item + .setting-item {
+  border-left: 1rpx solid #E3EDE6;
+}
+
+.setting-label {
+  font-size: 21rpx;
+  color: #6B7280;
+}
+
+.setting-input {
+  width: 118rpx;
+  height: 52rpx;
+  margin-top: 6rpx;
+  padding: 0 10rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #DCE7DF;
+  border-radius: 8rpx;
+  background: #FFFFFF;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #1F2937;
+  text-align: center;
+}
+
+/* 只读态 */
+.setting-input.readonly {
+  background: #EEF2EF;
+  border-color: #E3E9E5;
+  color: #6B7280;
+}
+
+/* 编辑态 */
+.setting-input.editing {
+  background: #FFFFFF;
+  border-color: #5AAB6E;
+}
+
+.setting-range {
+  margin-top: 4rpx;
+  font-size: 18rpx;
+  color: #A8B0B9;
+}
+
+/* 操作按钮 */
+.item-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10rpx;
+}
+
+.action-btn {
+  margin-left: 14rpx;
+  padding: 7rpx 28rpx;
+  border-radius: 8rpx;
+  font-size: 23rpx;
+  line-height: 1.3;
+}
+
+.action-btn.edit {
+  border: 1rpx solid #5AAB6E;
+  color: #5AAB6E;
+  background: #FFFFFF;
+}
+
+.action-btn.cancel {
+  border: 1rpx solid #D8DEE3;
+  color: #6B7280;
+  background: #FFFFFF;
+}
+
+.action-btn.save {
+  border: 1rpx solid #5AAB6E;
+  color: #FFFFFF;
+  background: #5AAB6E;
+}

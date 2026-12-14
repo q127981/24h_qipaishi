@@ -230,6 +230,34 @@ Page({
       requestArr.push(key + '=' + aobject.disabledTimeSlot[key]);
     });
   },
+  // 待清洁房间是否允许预订：本地门店配置缺失（网络异常或未加载）时重新拉取，避免误判为"禁止预订"
+  resolveClearOpen(cb) {
+    var that = this
+    var cfg = that.data.doorinfodata || {}
+    if (cfg.clearOpen === true || cfg.clearOpen === false) {
+      cb(cfg.clearOpen)
+      return
+    }
+    http.request(
+      "/member/index/getStoreInfo" + '/' + that.data.storeId,
+      "1",
+      "get",
+      { lat: that.data.lat, lon: that.data.lon },
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function success(info) {
+        if (info.code == 0 && info.data) {
+          that.setData({ doorinfodata: info.data })
+          cb(info.data.clearOpen === true)
+        } else {
+          cb(null)
+        }
+      },
+      function fail() {
+        cb(null)
+      }
+    )
+  },
   goOrder(e) {
     var that = this;
     let status = e.currentTarget.dataset.status;
@@ -242,28 +270,35 @@ Page({
       atime = that.data.timeDayArr[that.data.timeselectindex];
     var storeId = that.data.storeId
     if (status == 2) {
-      if (that.data.doorinfodata.clearOpen) {
-        wx.showModal({
-          title: '提示',
-          content: '您选择的此场地暂未清洁，介意请勿预订！',
-          confirmText: '继续预定',
-          complete: (res) => {
-            if (res.confirm) {
-              wx.navigateTo({
-                url: '../orderSubmit/orderSubmit?roomId=' + aroomid + '&goPage=1' + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
-              })
-            } else if (res.cancel) {
-              //console.log('用户点击取消')
+      that.resolveClearOpen(function (clearOpen) {
+        if (clearOpen === null) {
+          wx.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+          return
+        }
+        if (clearOpen) {
+          wx.showModal({
+            title: '提示',
+            content: '您选择的此场地暂未清洁，介意请勿预订！',
+            confirmText: '继续预定',
+            complete: (res) => {
+              if (res.confirm) {
+                wx.navigateTo({
+                  url: '../orderSubmit/orderSubmit?roomId=' + aroomid + '&goPage=1' + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
+                })
+              } else if (res.cancel) {
+                //console.log('用户点击取消')
+              }
             }
-          }
-        })
-      } else {
-        wx.showModal({
-          title: '提示',
-          content: '场地暂未清洁，禁止预订！',
-          showCancel: false
-        })
-      }
+          })
+        } else {
+          wx.showModal({
+            title: '提示',
+            content: '场地暂未清洁，禁止预订！',
+            showCancel: false
+          })
+        }
+      })
+      return
     } else {
       wx.navigateTo({
         url: '../orderSubmit/orderSubmit?roomId=' + aroomid + '&goPage=1' + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,

@@ -1,170 +1,135 @@
 <!--pages/roomList/roomList.wxml-->
 <view class="top">
   <view class="tabs">
-  <view class="item">
-    <van-dropdown-menu active-color="{{mainColor}}">
-      <van-dropdown-item value="{{ storeId }}" options="{{ stores }}"  bind:change="storeDropdown" />
-  </van-dropdown-menu>
+    <view class="item">
+      <van-dropdown-menu active-color="{{mainColor}}">
+        <van-dropdown-item value="{{ storeId }}" options="{{ stores }}" bind:change="storeDropdown" />
+      </van-dropdown-menu>
+    </view>
+    <view class="btns">
+      <view class="btn btn-primary" bindtap="openStoreDoor">开大门</view>
+      <view class="btn btn-outline" bindtap="runStoreYunlaba">喇叭提醒</view>
+    </view>
   </view>
-  <view class="btns">
-    <view class="btn red" bindtap="openStoreDoor">开大门</view>
-    <view class="btn red" bindtap="runStoreYunlaba">喇叭提醒</view>
+  <view class="shop" wx:if="{{showShopBtn}}">
+    <view class="btn shop-open" bindtap="openShop">打开商品点单</view>
+    <view class="btn shop-close" bindtap="closeShop">关闭商品点单</view>
   </view>
-</view>
-<vliew class="shop">
-  <view class="btn waring" bindtap="openShop">打开点单</view>
-  <view class="btn waring1" bindtap="closeShop">关闭点单</view>
-</vliew>
 </view>
 <view class="container">
   <view class="list">
-    <view class="item" wx:for="{{doorList}}" wx:key="item">
+    <view class="item" wx:for="{{doorList}}" wx:key="roomId">
       <view class="left">
-        <view class="info">
-            <text class="name">{{item.roomName}}（{{item.type===1?'小包':item.type===2?'中包':item.type===3?'大包':item.type===4?'豪包':item.type===5?'商务包':item.type===6?'斯洛克':item.type===7?'黑八':'美式球桌'}}）</text>
+        <view class="name-row">
+          <text class="name">{{item.roomName}}</text>
+          <text class="type">（{{item.type===1?'小包':item.type===2?'中包':item.type===3?'大包':item.type===4?'豪包':item.type===5?'商务包':item.type===6?'斯洛克':item.type===7?'黑八':'美式球桌'}}）</text>
         </view>
         <view class="info">
-          <label>门店：</label>
+          <text class="label">门店：</text>
           <text class="storeName">{{item.storeName}}</text>
         </view>
-        <view class="info {{item.status==2?'clear':''}}">
-          <label>状态：</label>
-          <text>{{item.status==1?'空闲':item.status==2?'待清洁':item.status==3?'使用中':item.status==4?'已预约':'禁用'}}</text>
+        <view class="info {{item.status==2?'info-dirty':''}}">
+          <text class="label">状态：</text>
+          <view class="status-dot dot{{item.status}}"></view>
+          <text class="status-txt s{{item.status}}">{{item.status==0?'禁用':item.status==1?'空闲':item.status==2?'待清洁':item.status==3?'使用中':'已预约'}}</text>
         </view>
         <view class="orderList" wx:if="{{item.orderList}}" catch:tap="finishOrder2" data-room="{{item.roomId}}">
-            <view class="orderItem color-attention" wx:for="{{item.orderList}}" wx:key="order">
-                订单 {{item.startTime}} 至 {{item.endTime}}
-            </view>
+          <view class="orderItem" wx:for="{{item.orderList}}" wx:key="order">
+            <view class="order-dot"></view>
+            <text class="order-text">订单 {{item.startTime}} 至 {{item.endTime}}</text>
+          </view>
         </view>
-        <!-- <block wx:if="{{item.status == 2}}">
-          <view class="tip color-primary" wx:if="{{item.endTime}}">
-             {{item.startTime}}开始
-          </view>
-        </block> -->
-        <!-- <block wx:if="{{item.status == 3}}">
-          <view class="tip color-primary" wx:if="{{item.endTime}}" catch:tap="finishOrder2" data-room="{{item.roomId}}">
-              {{item.endTime}}结束 |
-              <label class="color-attention">
-                {{item.minute}}分钟后 
-              </label>   
-          </view>
-        </block>
-        <block wx:if="{{item.status == 4 || item.status == 1}}">
-          <view class="tip color-primary" wx:if="{{item.endTime}}">
-             {{item.startTime}}开始
-          </view>
-        </block> -->
       </view>
-        <view class="right">
-          <view class="btn yellow" bindtap="openStoreDoorById" data-room="{{item}}" style="background-color: rgb(3, 189, 3);">门店大门</view>
-          <block wx:if="{{userinfo.userType!=14||(userinfo.userType==14&&item.clearOpenDoor)}}">
-            <view class="btn red" bindtap="roomOp" data-room="{{item}}">房间控制</view>
-          </block>
-        </view>
+      <view class="right">
+        <view class="btn btn-door" bindtap="openStoreDoorById" data-room="{{item}}">门店大门</view>
+        <block wx:if="{{userinfo.userType!=14||(userinfo.userType==14&&item.clearOpenDoor)}}">
+          <view class="btn btn-room" bindtap="roomOp" data-room="{{item}}">房间控制</view>
+        </block>
+      </view>
     </view>
   </view>
   <view class="buttom">- 加载完毕 -</view>
 </view>
-<!-- 房间控制弹出 -->
-<van-dialog use-slot title="房间控制" show="{{ showRoomOp }}" confirm-button-text="关闭" bind:confirm="closeRoomOp">
-  <view class="dialog">
-   <view class="item">
-    <view class="name">
-      【{{roomName}}】
-    </view>
-   </view>
-   <!-- //1 开门开电 2关门关电  3仅开门  4仅关门  5仅开灯 6仅关灯 -->
-    <view class="item">
-        <view class="btn red" bindtap="opRoom" data-type="1">开门开电</view>
-        <view class="btn yellow" bindtap="opRoom" data-type="2">关门关电</view>
-        <view class="btn waring" bindtap="opBlueLock" data-type="unlock">蓝牙开锁</view>
-    </view>
-    <view class="item">
-        <view class="btn red" bindtap="opRoom" data-type="3">仅开门锁</view>
-        <view class="btn yellow" bindtap="opRoom" data-type="4">仅关门锁</view>
-        <view class="btn waring" bindtap="opBlueLock" data-type="lock">蓝牙关锁</view>
-    </view>
-    <view class="item">
-        <view class="btn red" bindtap="opRoom" data-type="5">仅开灯</view>
-        <view class="btn yellow" bindtap="opRoom" data-type="6">仅关灯</view>
-        <view class="btn waring" bindtap="testYunlaba">喇叭提醒</view>
-    </view>
-    <view class="item" wx:if="{{userinfo.userType!=14}}">
-        <view class="btn waring" bindtap="showModal">空调控制</view>
-        <view class="btn waring" bindtap="clearAndFinish">设置空闲</view>
-        <view class="btn yellow" bindtap="finishOrder">结束订单</view>
-    </view>
-    <view class="item">
-      <block class="item" wx:if="{{userinfo.userType!=14}}">
-          <view class="btn red" bindtap="upQrcode">刷新点歌码</view>
-        </block>
-        <block class="item" wx:if="{{userinfo.userType!=14}}">
-          <view class="btn red" bindtap="toPlaceOrder">代客下单</view>
-        </block>
-    </view>
-  </view>
-</van-dialog>
 
-<view class="ac-control">
-  <view class="ac-control__modal {{kongtiaoShow ? 'ac-control__modal--show' : ''}}" bindtap="hideModal">
-    <view class="ac-control__modal-content" catchtap="stopPropagation">
-      <view class="ac-control__modal-header">
-        <text class="ac-control__modal-title">空调控制</text>
-        <text class="ac-control__modal-close" bindtap="hideModal">×</text>
-      </view>
-      <view class="ac-control__modal-body">
-        <view class="ac-control__temperature-control">
-          <button class="ac-control__control-button" bindtap="adjustTemperature" data-delta="-1" >-</button>
-          <view class="ac-control__temperature-display">
-                <text class="ac-control__temperature-text">温度</text>            
-          </view>
-          <button class="ac-control__control-button" bindtap="adjustTemperature" data-delta="1" >+</button>
-        </view>
-        <view class="ac-control__fan-control">
-          <button class="ac-control__control-button" bindtap="adjustFanSpeed" data-delta="-1" >-</button>
-          <view class="ac-control__fan-display">
-            <text class="text">风量</text>
-            <view class="ac-control__fan-level">
-              <view wx:for="{{5}}" wx:key="index" class="ac-control__fan-dot {{fanSpeed >= index + 1 ? 'ac-control__fan-dot--active' : ''}}"></view>
-            </view>
-          </view>
-          <button class="ac-control__control-button" bindtap="adjustFanSpeed" data-delta="1" >+</button>
-        </view>
-        
-        <view class="ac-control__mode-grid">
-          <view class="ac-control__mode-button {{mode === 'cool' ? 'ac-control__mode-button--active' : ''}} " bindtap="setMode" data-mode="cool">
-            <text class="ac-control__mode-icon">❄️</text>
-            <text>制冷</text>
-          </view>
-          <view class="ac-control__mode-button {{mode === 'heat' ? 'ac-control__mode-button--active' : ''}}" bindtap="setMode" data-mode="heat">
-            <text class="ac-control__mode-icon">🔆</text>
-            <text>制热</text>
-          </view>
-          <view class="ac-control__mode-button {{mode === 'auto' ? 'ac-control__mode-button--active' : ''}}" bindtap="setMode" data-mode="auto">
-            <text class="ac-control__mode-icon">🔄</text>
-            <text>自动</text>
-          </view>
-        </view>
-        
-        <view class="ac-control__swing-row">
-          <view class="ac-control__swing-button {{verticalSwing ? 'ac-control__swing-button--active' : ''}} " bindtap="toggleVerticalSwing">
-            <text class="ac-control__mode-icon">↕️</text>
-            <text>上下扫风</text>
-          </view>
-          <view class="ac-control__swing-button {{horizontalSwing ? 'ac-control__swing-button--active' : ''}} " bindtap="toggleHorizontalSwing">
-            <text class="ac-control__mode-icon">↔️</text>
-            <text>左右扫风</text>
-          </view>
-        </view>
-        <view class="btn">
-          <button class="ac-control__power-button ac-control__power-button--on" bindtap="togglePowerOn">
-          开机
-          </button>
-          <button class="ac-control__power-button ac-control__power-button--off" bindtap="togglePowerOff">
-          关机
-          </button>
-        </view>
+<!-- 房间控制弹层 -->
+<view class="popup-mask" wx:if="{{showRoomOp}}" bindtap="closeRoomOp"></view>
+<view class="popup" wx:if="{{showRoomOp}}">
+  <view class="popup-head">
+    <text class="popup-title">房间控制</text>
+    <text class="popup-room">【{{roomName}}】</text>
+    <text class="popup-close" bindtap="closeRoomOp">×</text>
+  </view>
+  <scroll-view scroll-y class="popup-body">
+    <view class="group">
+      <view class="group-title">门锁 · 电源 · 灯光</view>
+      <view class="group-btns">
+        <!-- //1 开门开电 2关门关电  3仅开门  4仅关门  5仅开灯 6仅关灯 -->
+        <view class="btn c-open" bindtap="opRoom" data-type="1">开门开电</view>
+        <view class="btn c-close" bindtap="opRoom" data-type="2">关门关电</view>
+        <view class="btn c-open" bindtap="opBlueLock" data-type="unlock">蓝牙开锁</view>
+        <view class="btn c-close" bindtap="opBlueLock" data-type="lock">蓝牙关锁</view>
+        <view class="btn c-open" bindtap="opRoom" data-type="3">仅开门锁</view>
+        <view class="btn c-close" bindtap="opRoom" data-type="4">仅关门锁</view>
+        <view class="btn c-open" bindtap="opRoom" data-type="5">仅开灯</view>
+        <view class="btn c-close" bindtap="opRoom" data-type="6">仅关灯</view>
       </view>
     </view>
+    <view class="group" wx:if="{{roomItem.soundCount || (userinfo.userType!=14 && (roomItem.kongtiaoCount || roomItem.ktvCount || roomItem.bluetoothCount))}}">
+      <view class="group-title">智能控制</view>
+      <view class="group-btns row-3">
+        <view class="btn c-ac" wx:if="{{userinfo.userType!=14 && roomItem.kongtiaoCount}}" bindtap="showModal">空调控制</view>
+        <view class="btn c-qr" wx:if="{{userinfo.userType!=14 && roomItem.ktvCount}}" bindtap="upQrcode">刷新点歌码</view>
+        <view class="btn c-horn" wx:if="{{roomItem.soundCount}}" bindtap="testYunlaba">喇叭提醒</view>
+        <view class="btn c-bt" wx:if="{{userinfo.userType!=14 && roomItem.bluetoothCount}}" bindtap="openBtSpeaker">蓝牙音箱</view>
+      </view>
+    </view>
+    <view class="group" wx:if="{{userinfo.userType!=14}}">
+      <view class="group-title">房间状态</view>
+      <view class="group-btns">
+        <view class="btn c-idle" bindtap="clearAndFinish">设置空闲</view>
+        <view class="btn c-warn" bindtap="finishOrder">结束订单</view>
+        <view class="btn c-main" bindtap="toPlaceOrder">代客下单</view>
+        <view class="btn c-dirty" bindtap="setRoomDirty">设为脏房</view>
+      </view>
+    </view>
+  </scroll-view>
+</view>
+
+<!-- 空调控制弹窗（组件 components/acControl，操作经 onAcAction 走 /member/store/controlKT） -->
+<ac-control show="{{kongtiaoShow}}" bind:action="onAcAction" bind:close="onAcClose" />
+
+<!-- 蓝牙音箱功能弹窗（管理员，指令帧由服务端下发） -->
+<view class="popup-mask" wx:if="{{showBtSpeaker}}" bindtap="closeBtSpeaker"></view>
+<view class="popup bt-popup" wx:if="{{showBtSpeaker}}">
+  <view class="popup-head">
+    <text class="popup-title">蓝牙音箱</text>
+    <text class="popup-room">【{{roomName}}】</text>
+    <text class="popup-close" bindtap="closeBtSpeaker">×</text>
   </view>
+  <!-- 操作进行中的 loading，避免用户误以为没生效 -->
+  <view class="bt-loading" wx:if="{{btBusy}}">
+    <view class="bt-loading-ring"></view>
+    <text class="bt-loading-text">{{btLoadingText || '处理中…'}}</text>
+  </view>
+  <scroll-view scroll-y class="popup-body">
+    <view class="group">
+      <view class="group-title">蓝牙名称</view>
+      <view class="bt-name-row">
+        <text class="bt-name">{{btInfo.a2dpName || '-'}}</text>
+        <view class="btn c-main btn-mini {{btBusy ? 'btn-disabled' : ''}}" bindtap="editBtName" hover-class="btn-pressed">修改</view>
+      </view>
+      <view class="bt-limit-tip">名称最长 10 个中文或字母</view>
+      <view class="bt-tip">手机蓝牙列表里显示的名称；名称修改后音箱会断开并忘记配对，已配对的手机需要重新配对。</view>
+    </view>
+    <view class="group">
+      <view class="group-title">最大音量</view>
+      <view class="bt-vol-options">
+        <view wx:for="{{btMaxVolOptions}}" wx:key="*this"
+          class="bt-vol-opt {{btMaxVol == item ? 'active' : ''}} {{btBusy ? 'disabled' : ''}}"
+          data-value="{{item}}" bindtap="onBtMaxVolSelect" hover-class="bt-vol-opt-pressed">{{item}}%
+        </view>
+      </view>
+      <view class="bt-tip">设置后无论按键、手机音量还是小程序调音量，都不会超过该上限。</view>
+    </view>
+  </scroll-view>
 </view>

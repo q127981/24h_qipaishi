@@ -1,67 +1,75 @@
 <!--pages/deviceList/deviceList.wxml-->
 <view class="tabs">
   <view class="item">
-    <van-dropdown-menu active-color="{{mainColor}}">
-      <van-dropdown-item value="{{ roomId }}" options="{{ roomList }}" bind:change="roomDropdown" />
-      <van-dropdown-item value="{{ deviceType }}" options="{{ deviceTypes }}" bind:change="typeDropdown" />
-    </van-dropdown-menu>
+    <view class="filter-bar">
+      <view class="filter-trigger {{roomLabel !== '房间' ? 'active' : ''}}" bind:tap="toggleRoomPanel">
+        <text class="label">{{roomLabel}}</text>
+        <van-icon name="{{showRoomPanel ? 'arrow-up' : 'arrow-down'}}" />
+      </view>
+      <view class="filter-trigger {{deviceTypeLabel !== '设备类型' ? 'active' : ''}}" bind:tap="toggleTypePanel">
+        <text class="label">{{deviceTypeLabel}}</text>
+        <van-icon name="{{showTypePanel ? 'arrow-up' : 'arrow-down'}}" />
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- 房间/类型平铺选择面板 -->
+<view class="type-mask" wx:if="{{showRoomPanel || showTypePanel}}" bind:tap="closePanels"></view>
+<view class="type-panel" wx:if="{{showRoomPanel}}">
+  <view class="panel-head">选择房间</view>
+  <view class="type-grid">
+    <view class="type-chip {{roomId === item.value ? 'on' : ''}}" hover-class="chip-hover" wx:for="{{roomList}}" wx:key="value" data-value="{{item.value}}" bind:tap="pickRoom">{{item.text}}</view>
+  </view>
+</view>
+<view class="type-panel" wx:if="{{showTypePanel}}">
+  <view class="panel-head">选择设备类型</view>
+  <view class="type-grid">
+    <view class="type-chip {{deviceType === item.value ? 'on' : ''}}" hover-class="chip-hover" wx:for="{{deviceTypes}}" wx:key="value" data-value="{{item.value}}" bind:tap="pickType">{{index === 0 ? '全部' : item.text}}</view>
   </view>
 </view>
 
 <view class="container">
   <view class="list">
-    <view class="item {{item.status==1?'online':item.type==5?'online':'offline'}}" wx:for="{{deviceList}}" wx:key="deviceList">
-      <view class="line1">
-        <view class="info">
-          <text class="sn">{{item.deviceSn}}</text>
-        </view>
-        <view class="info">
-          <text>{{(item.typeName)}}</text>
-        </view>
-        <!-- <view class="info" wx:if="{{item.type!=6&&item.type!=5}}">
-          <label>状态：</label>
-          <text>{{item.status==1?'在线':'离线'}}</text>
-        </view> -->
-        <view class="btns" wx:if="{{item.type==11}}">
-          <view class="btn" bind:tap="configQrPrice" data-sn="{{item.deviceSn}}">扫码价格配置</view>
-        </view>
-        <view class="btns" wx:if="{{item.type==5}}">
-          <view class="btn" bind:tap="lockOption" data-lock="{{item.deviceData}}" data-sn="{{item.deviceSn}}">门锁功能</view>
-        </view>
-        <view class="btns" wx:if="{{item.type==6}}">
-          <view class="btn" bind:tap="getLockList" data-id="{{item.deviceId}}">查看附近锁</view>
-        </view>
-        <view class="btns" wx:if="{{item.type==14}}">
-          <view class="btn" bind:tap="checkBall" data-id="{{item.deviceId}}">检测球归还</view>
+    <view class="item" wx:for="{{deviceList}}" wx:key="deviceId">
+      <view class="head {{item.status==1?'online':item.type==5?'online':item.type==20?'online':item.type==17?'online':'offline'}}">
+        <text class="sn">{{item.deviceSn}}</text>
+        <view class="status">
+          <view class="dot"></view>
+          <text>{{item.status==1?'在线':item.type==5?'在线':item.type==20?'在线':item.type==17?'在线':'离线'}}</text>
         </view>
       </view>
-      <view class="line2">
-        <view class="info" wx:if="{{item.storeName}}">
-          <label wx:if="{{item.rssi}}">信号：</label>
-          <text class="name" wx:if="{{item.rssi}}">{{item.rssi}} </text>
+      <view class="body">
+        <view class="room-row">
+          <text class="room" wx:if="{{item.roomName}}">{{item.roomName}}</text>
+          <text class="room none" wx:else>未绑定房间</text>
+          <text class="extra-type">{{item.typeName}}</text>
         </view>
-        <view class="info">
-          <block wx:if="{{item.roomName}}">
-            <label>房间：</label>
-            <text class="name">{{item.roomName}}</text>
-          </block>
-          <block wx:else>
-            <view></view>
-          </block>
-        </view>
-        <view>
-          <text wx:if="{{item.share}}" style="margin-right:100rpx">共享设备</text>
-          <text class="del" bindtap="delDevice" data-id="{{item.deviceId}}"> 删除</text>
+        <text class="extra-line" wx:if="{{item.share || item.rssi}}">{{item.share ? '共享设备' : ''}}{{item.share && item.rssi ? ' · ' : ''}}{{item.rssi ? '信号 ' + item.rssi : ''}}</text>
+        <view class="ops">
+          <view class="btns">
+            <view class="btn" wx:if="{{item.type==11}}" bind:tap="configQrPrice" data-sn="{{item.deviceSn}}">扫码价格配置</view>
+            <view class="btn" wx:if="{{item.type==5}}" bind:tap="lockOption" data-lock="{{item.deviceData}}" data-sn="{{item.deviceSn}}">门锁功能</view>
+            <view class="btn" wx:if="{{item.type==6}}" bind:tap="getLockList" data-id="{{item.deviceId}}">查看附近锁</view>
+            <view class="btn" wx:if="{{item.type==14}}" bind:tap="checkBall" data-id="{{item.deviceId}}">检测球归还</view>
+            <view class="btn" wx:if="{{item.type==18}}" bind:tap="learnAc" data-id="{{item.deviceId}}">空调学习</view>
+            <view class="btn" wx:if="{{item.type==18||item.type==13||item.type==10}}" bind:tap="showAcModal" data-room="{{item.roomId}}">空调控制</view>
+            <view class="btn" wx:if="{{item.type==1||item.type==2||item.type==4||item.type==7||item.type==8||item.type==9||item.type==13}}" bind:tap="deviceOpen" data-id="{{item.deviceId}}">打开</view>
+            <view class="btn" wx:if="{{item.type==1||item.type==2||item.type==4||item.type==7||item.type==8||item.type==9||item.type==13}}" bind:tap="deviceClose" data-id="{{item.deviceId}}">关闭</view>
+            <view class="btn" wx:if="{{item.type==19}}" bind:tap="openGearConfig" data-id="{{item.deviceId}}">档位配置</view>
+          </view>
+          <text class="del" bindtap="delDevice" data-id="{{item.deviceId}}">删除</text>
         </view>
       </view>
     </view>
   </view>
-  <view class="buttom">- 加载完毕 -</view>
+  <van-empty wx:if="{{!deviceList.length}}" description="暂无设备，点击下方按钮添加" />
+  <view class="buttom" wx:if="{{deviceList.length}}" bindtap="loadMore">{{loadingList ? '加载中…' : (canLoadMore ? '点击加载更多' : '- 加载完毕 -')}}</view>
 </view>
 
 <!-- 底部按钮 -->
 <view class="bottom {{isIpx?'fix-iphonex-button':''}}">
-  <view class="btn bg-primary1" bindtap="add">添加设备</view>
+  <view class="btn" bindtap="add">添加设备</view>
 </view>
 
 <!-- 添加弹窗 -->
@@ -70,24 +78,26 @@
     <van-cell-group>
       <van-field model:value="{{deviceSn}}" label="设备编号：" maxlength="10" placeholder="请输入,最长10位数" />
       <van-field label="设备类型：" placeholder="请选择">
-        <picker slot="input" bindchange="bindDeviceTypeSelect" value="{{deviceTypeIndex}}" range-key="text" range="{{deviceTypes}}">
-          <view class="picker">
-            <input type="text" disabled placeholder="请选择类型" placeholder-class="plh" value="{{deviceTypes[deviceTypeIndex].text}}" />
-            <van-icon name="arrow-down" />
-          </view>
-        </picker>
+        <view slot="input" class="picker" bind:tap="toggleAddType">
+          <input type="text" disabled placeholder="请选择类型" placeholder-class="plh" value="{{deviceTypes[deviceTypeIndex].text}}" />
+          <van-icon name="{{showAddType ? 'arrow-up' : 'arrow-down'}}" />
+        </view>
       </van-field>
+      <view class="dialog-grid" wx:if="{{showAddType}}">
+        <view class="dialog-chip {{deviceTypeIndex === index ? 'on' : ''}}" hover-class="chip-hover" wx:for="{{deviceTypes}}" wx:key="value" data-index="{{index}}" bind:tap="pickAddType">{{item.text}}</view>
+      </view>
       <van-field label="门店：" placeholder="{{storeName}}" readonly>
 
       </van-field>
       <van-field label="房间：" placeholder="请选择房间">
-        <picker slot="input" bindchange="bindRoomSelect" value="{{roomIndex}}" range-key="text" range="{{roomList}}">
-          <view class="picker">
-            <input type="text" disabled placeholder="请选择房间" placeholder-class="plh" value="{{roomList[roomIndex].text}}" />
-            <van-icon name="arrow-down" />
-          </view>
-        </picker>
+        <view slot="input" class="picker" bind:tap="toggleAddRoom">
+          <input type="text" disabled placeholder="请选择房间" placeholder-class="plh" value="{{roomList[roomIndex].text}}" />
+          <van-icon name="{{showAddRoom ? 'arrow-up' : 'arrow-down'}}" />
+        </view>
       </van-field>
+      <view class="dialog-grid" wx:if="{{showAddRoom}}">
+        <view class="dialog-chip {{roomIndex === index ? 'on' : ''}}" hover-class="chip-hover" wx:for="{{roomList}}" wx:key="value" data-index="{{index}}" bind:tap="pickAddRoom">{{item.text}}</view>
+      </view>
       <view class="tips">注：网关、人脸识别机、前台云喇叭、门店大门门禁</view>
       <view class="tips">等设备不需要绑定房间，只绑定门店即可</view>
       <text style="font-size: 26rpx;margin-left:30rpx">共用设备：</text>
@@ -167,6 +177,46 @@
     <view class="btns">
       <button class="save-btn" bindtap="saveQrConfig">保存</button>
       <button class="close-btn" bindtap="closeQrConfig">关闭</button>
+    </view>
+  </view>
+</view>
+
+<!-- 空调控制弹窗（组件 components/acControl，操作经 onAcAction 走 /member/store/controlKT） -->
+<ac-control show="{{kongtiaoShow}}" bind:action="onAcAction" bind:close="onAcClose" />
+
+<!-- 智能调档模块：档位玩法配置 -->
+<view wx:if="{{showGearConfig}}" class="modal-mask" catchtouchmove="noop">
+  <view class="modal-content gear-modal" catchtap="noop">
+    <view class="modal-title">档位配置</view>
+    <view class="gear-tip">选择该调档模块使用的游戏玩法，保存后调档页将展示对应档位</view>
+    <view class="gear-tabs">
+      <view
+        wx:for="{{gearPlays}}"
+        wx:key="type"
+        class="gear-tab {{gearTabIndex === index ? 'on' : ''}}"
+        data-index="{{index}}"
+        bind:tap="selectGearTab"
+      >
+        <view class="gear-tab-name">{{item.name}}</view>
+        <view class="gear-tab-brand">{{item.brand}} · {{item.gearCount}}档</view>
+        <view class="gear-tab-cur" wx:if="{{item.type === gearCurrentType}}">当前使用</view>
+      </view>
+    </view>
+    <scroll-view scroll-y class="gear-scroll">
+      <view class="gear-config-head">
+        <text class="gc-gate">档位</text>
+        <text class="gc-cards">张数</text>
+        <text class="gc-stacks">每方墩数</text>
+      </view>
+      <view class="gear-config-row" wx:for="{{gearGrid}}" wx:key="gate">
+        <text class="gc-gate">{{item.gate}}档</text>
+        <text class="gc-cards">{{item.cards}}张</text>
+        <text class="gc-stacks">{{item.stackText}}</text>
+      </view>
+    </scroll-view>
+    <view class="btns">
+      <button class="save-btn" bindtap="saveGearConfig" loading="{{gearSaving}}">使用所选玩法</button>
+      <button class="close-btn" bindtap="closeGearConfig">关闭</button>
     </view>
   </view>
 </view>

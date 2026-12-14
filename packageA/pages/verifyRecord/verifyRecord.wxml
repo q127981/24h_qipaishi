@@ -40,8 +40,8 @@
         <!-- 第一行：标题 + 平台标签 -->
         <view class="item-row row-title">
           <text class="item-name">{{item.groupName}}</text>
-          <view class="item-platform">
-            {{item.groupPayType==1?'美团':item.groupPayType==2?'抖音':'快手'}}
+          <view class="item-platform {{getPlatformClass(item.groupPayType)}}">
+            {{getPlatformName(item.groupPayType)}}
           </view>
         </view>
         <!-- 第二行：券码 + 金额 -->

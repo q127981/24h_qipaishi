@@ -17,6 +17,7 @@ Page({
       { text: '全部平台', value: null },
       { text: '美团', value: 1 },
       { text: '抖音', value: 2 },
+      { text: '平台团购', value: 4 },
       { text: '快手', value: 3 },
     ],
 
@@ -161,12 +162,12 @@ Page({
 
   // ---------- 辅助方法 ----------
   getPlatformName(type) {
-    const map = { 1: '美团', 2: '抖音', 3: '快手' };
+    const map = { 1: '美团', 2: '抖音', 3: '快手', 4: '平台团购' };
     return map[type] || '';
   },
 
   getPlatformClass(type) {
-    const map = { 1: 'meituan', 2: 'douyin', 3: 'kuaishou' };
+    const map = { 1: 'meituan', 2: 'douyin', 3: 'kuaishou', 4: 'platform' };
     return map[type] || '';
   },
 

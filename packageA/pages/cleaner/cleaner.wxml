@@ -40,9 +40,9 @@
   </block>
 </view>
 <!-- 底部按钮 -->
-<view class="bottom bg-primary {{isIpx?'fix-iphonex-button':''}}" bindtap="add">添加保洁员</view>
+<view class="bottom bg-primary {{isIpx?'fix-iphonex-button':''}}" bindtap="add">添加保洁</view>
 <!-- 添加弹窗 -->
-<van-dialog use-slot title="添加保洁员" show="{{ show }}" show-cancel-button bind:confirm="submit" bind:cancel="cancel" before-close="{{beforeCloseFunction}}" confirm-button-color="{{mainColor}}">
+<van-dialog use-slot title="添加保洁" show="{{ show }}" show-cancel-button bind:confirm="submit" bind:cancel="cancel" before-close="{{beforeCloseFunction}}" confirm-button-color="{{mainColor}}">
   <view class="dialog">
     <van-cell-group>
       <van-field label="门店：" placeholder="{{storeName}}" readonly>

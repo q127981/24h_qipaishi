@@ -2,6 +2,7 @@
 const app = getApp();
 var http = require('../../utils/http');
 var plugin = requirePlugin('WechatSI');
+var Moment = require('../../lib/moment.js');
 
 Page({
 
@@ -40,6 +41,12 @@ Page({
 
     innerAudioContext: null,
     _refreshTimer: null,
+
+    orderNo: '',
+    orderPickerShow: false,
+    orderLoading: false,
+    orderOptions: [],
+    orderBinding: false,
   },
 
   onLoad(options) {
@@ -318,6 +325,7 @@ Page({
             gratuity: parseInt(d.gratuity) || 0,
             gratuityScore: parseInt(d.gratuityScore) || 0,
             keyNo: d.keyNo || '',
+            orderNo: d.orderNo || '',
             users: users,
             records: (d.records || []).map(function(r) {
               r.timeText = r.createTime || '';
@@ -369,6 +377,136 @@ Page({
       return b;
     });
     if (changed) that.setData({ batchUsers: updated });
+  },
+
+  // == 关联订单（仅房主）：点击标题后“未关联”弹出订单选择弹窗 ==
+  onOrderTagTap() {
+    if (this.data.orderNo) return; // 已关联时不重复选择
+    this.setData({ orderPickerShow: true });
+    if (!this.data.orderOptions.length) this.loadOrderOptions();
+  },
+
+  closeOrderPicker() {
+    this.setData({ orderPickerShow: false });
+  },
+
+  loadOrderOptions() {
+    var that = this;
+    if (that.data.orderLoading) return;
+    that.setData({ orderLoading: true });
+    http.request(
+      "/member/scoreGame/bindableOrders",
+      "1",
+      "get",
+      {},
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function(info) {
+        var options = [];
+        if (info.code == 0) {
+          var list = info.data || [];
+          options = list.map(function(el) {
+            return {
+              orderNo: el.orderNo || '',
+              status: el.status,
+              statusText: el.status == 0 ? '未开始' : el.status == 1 ? '进行中' : el.status == 2 ? '已完成' : el.status == 3 ? '已取消' : '未知',
+              infoText: (el.roomName || '') + ' ' + that.formatFullTime(el.startTime) + '-' + that.formatHourTime(el.endTime),
+            };
+          });
+        }
+        that.setData({ orderOptions: options, orderLoading: false });
+      },
+      function() {
+        that.setData({ orderLoading: false });
+      }
+    );
+  },
+
+  // 开始时间显示完整（月-日 时:分）
+  formatFullTime(time) {
+    if (!time) return '';
+    return Moment(time, 'YYYY/MM/DD HH:mm').format('MM-DD HH:mm');
+  },
+
+  // 结束时间只要小时部分，例如 18:01
+  formatHourTime(time) {
+    if (!time) return '';
+    return Moment(time, 'YYYY/MM/DD HH:mm').format('HH:mm');
+  },
+
+  // 选择订单 → 调用关联接口
+  onOrderSelect(e) {
+    var that = this;
+    var status = e.currentTarget.dataset.status;
+    if (status != 0 && status != 1) {
+      wx.showToast({ title: '仅未开始或进行中的订单可关联', icon: 'none' });
+      return;
+    }
+    if (that.data.orderBinding) return;
+    var orderNo = e.currentTarget.dataset.no;
+    that.setData({ orderBinding: true });
+    wx.showLoading({ title: '关联中...', mask: true });
+    http.request(
+      "/member/scoreGame/bindOrder",
+      "1",
+      "post",
+      { gameId: that.data.gameId, orderNo: orderNo },
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function(info) {
+        wx.hideLoading();
+        that.setData({ orderBinding: false });
+        if (info.code == 0) {
+          that.setData({ orderNo: orderNo, orderPickerShow: false });
+          wx.showToast({ title: '关联成功', icon: 'success' });
+        } else {
+          wx.showToast({ title: info.msg || '关联失败', icon: 'none' });
+        }
+      },
+      function() {
+        wx.hideLoading();
+        that.setData({ orderBinding: false });
+        wx.showToast({ title: '网络错误', icon: 'none' });
+      }
+    );
+  },
+
+  // 取消关联订单
+  unbindOrder() {
+    var that = this;
+    if (that.data.orderBinding) return;
+    wx.showModal({
+      title: '取消关联',
+      content: '确定取消关联该订单吗？',
+      success: function(res) {
+        if (!res.confirm) return;
+        that.setData({ orderBinding: true });
+        wx.showLoading({ title: '处理中...', mask: true });
+        http.request(
+          "/member/scoreGame/unbindOrder/" + that.data.gameId,
+          "1",
+          "post",
+          {},
+          app.globalData.userDatatoken.accessToken,
+          "",
+          function(info) {
+            wx.hideLoading();
+            that.setData({ orderBinding: false });
+            if (info.code == 0) {
+              that.setData({ orderNo: '', orderPickerShow: false });
+              wx.showToast({ title: '已取消关联', icon: 'success' });
+            } else {
+              wx.showToast({ title: info.msg || '操作失败', icon: 'none' });
+            }
+          },
+          function() {
+            wx.hideLoading();
+            that.setData({ orderBinding: false });
+            wx.showToast({ title: '网络错误', icon: 'none' });
+          }
+        );
+      }
+    });
   },
 
   // == 邀请好友 ==
@@ -607,9 +745,13 @@ Page({
         wx.hideLoading();
         if (ok) {
           wx.showToast({ title: '操作成功', icon: 'success' });
-          // TTS：根据正负播报
+          // TTS：茶水费播"茶水费加/减X分"，普通计分播"{昵称}加/减X分"（不播操作人）
           var abs = Math.abs(delta);
-          that._ttsSpeak([delta > 0 ? (nick + '加' + abs + '分') : (nick + '减' + abs + '分')]);
+          if (bi.isGratuity) {
+            that._ttsSpeak(['茶水费' + (delta > 0 ? '加' : '减') + abs + '分']);
+          } else {
+            that._ttsSpeak([nick + (delta > 0 ? '加' : '减') + abs + '分']);
+          }
           that.closeScore();
           that.loadDetail();
         } else {
@@ -640,8 +782,13 @@ Page({
         wx.hideLoading();
         if (info.code == 0) {
           wx.showToast({ title: '加分成功', icon: 'success' });
-          var nick2 = bi.nickname || '玩家';
-          that._ttsSpeak([nick2 + '加' + finalScore + '分']);
+          // TTS：茶水费播"茶水费加X分"，普通计分播"{昵称}加X分"（不播操作人）
+          if (bi.isGratuity) {
+            that._ttsSpeak(['茶水费加' + finalScore + '分']);
+          } else {
+            var nick2 = bi.nickname || '玩家';
+            that._ttsSpeak([nick2 + '加' + finalScore + '分']);
+          }
           that.closeScore();
           that.loadDetail();
           setTimeout(function() {
@@ -787,7 +934,6 @@ Page({
     var that = this;
     var myUid = (that.data.currentUserInfo && that.data.currentUserInfo.id) || null;
     if (myUid) myUid = String(myUid);
-    var myNickname = (that.data.currentUserInfo && that.data.currentUserInfo.nickname) || '我';
     var isOwnerMode = parseInt(that.data.mode) === 1;
 
     // 过滤出真正要提交的项：
@@ -834,9 +980,9 @@ Page({
       if (success && !failed) wx.showToast({ title: isOwnerMode ? '批量操作成功' : '批量加分成功', icon: 'success' });
       else if (success > 0) wx.showToast({ title: '部分失败', icon: 'none' });
       else wx.showToast({ title: '全部失败', icon: 'none' });
-      // TTS：播报操作人完成了批量操作（房主模式强调一下"调整"，多人模式保留原"批量加分"）
+      // TTS：批量完成后统一播报（不播操作人昵称）
       if (success > 0) {
-        that._ttsSpeak([myNickname + (isOwnerMode ? '完成了批量调整' : '完成了批量加分')]);
+        that._ttsSpeak(['完成了批量计分']);
       }
       if (success > 0) {
         that.closeBatchScore();

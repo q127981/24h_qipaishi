@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "设备管理",
-  "usingComponents": {}
+  "usingComponents": {
+    "ac-control": "../../../components/acControl/index",
+    "van-empty": "../../../miniprogram_npm/@vant/weapp/empty/index"
+  }
 }

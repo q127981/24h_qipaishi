@@ -1,5 +1,6 @@
 // packageA/pages/addLock/addLock.js
 var http = require('../../../utils/http');
+var embeddedPay = require('../../../utils/embeddedPay');
 var util1 = require('../../../utils/util.js');
 const app = getApp()
 
@@ -329,6 +330,20 @@ Page({
       );
     }
   },
+  onShow() {
+    let that = this
+    //从半屏收银台返回时，支付回调异步处理，延迟补刷订单列表
+    var payBack = embeddedPay.onPageShow();
+    if (payBack) {
+      embeddedPay.refreshAfterPay(function () {
+        if (that.data.manager) {
+          that.getManageOrderPage(true)
+        } else {
+          that.getOrderPage(true)
+        }
+      }, 2, 2500)
+    }
+  },
   // 支付
   tpPay: function (e) {
     let that = this
@@ -347,22 +362,8 @@ Page({
         function success(info) {
           if (info.code == 0) {
             wx.hideLoading()
-            if(info.data.prePayTn){
-              wx.openEmbeddedMiniProgram({
-                appId: info.data.appId,
-                envVersion: 'release',
-                path: info.data.prePayTn,
-                success:(res)=>{
-                  console.log(res)
-                },
-                fail:(err)=>{
-                  wx.showToast({
-                    title: err,
-                    icon: 'none'
-                  })
-                }
-              })
-            }else{
+            //半屏收银台支付；无prePayTn时回退原生微信支付（payMent，原生逻辑不变）
+            if (!embeddedPay.launchPay(info, info.data.orderNo)) {
               that.payMent(info);
             }
           }else{

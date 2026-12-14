@@ -25,6 +25,12 @@ Page({
       gratuityEnabled: 0,
       gratuity: 0,
     },
+    orderDropdownShow: false,
+    orderLoading: false,
+    orderOptions: [],
+    selectedOrderNo: '',
+    selectedOrderInfo: '',
+    pendingOrderNo: '',
     wxacodeUrl: '',
     newGameKeyNo: '',
     newGameId: '',
@@ -37,6 +43,10 @@ Page({
     var that = this;
     this.updateModeDesc(0);
     console.log('[DEBUG onLoad] 原始options:', JSON.stringify(options));
+    // 从订单详情“对局计分”入口进入时，暂存订单号用于创建房间默认关联
+    if (options && options.orderNo) {
+      that.setData({ pendingOrderNo: options.orderNo });
+    }
     if (options.keyNo) {
       console.log('[DEBUG onLoad] 通过options.keyNo触发, keyNo=', options.keyNo);
       that.handleScanJoin(options.keyNo);
@@ -194,10 +204,12 @@ Page({
 
   openCreateDialog() {
     this.setData({ createShow: true });
+    this.applyPendingOrder();
+    this.loadOrderOptions();
   },
 
   closeCreateDialog() {
-    this.setData({ createShow: false });
+    this.setData({ createShow: false, orderDropdownShow: false });
   },
 
   // ===== 计分模式 =====
@@ -215,6 +227,96 @@ Page({
       desc = '房主计分：仅房主可以给玩家加减分，避免误操作，适合房主统筹场景。';
     }
     this.setData({ modeDesc: desc });
+  },
+
+  // ===== 关联订单 =====
+  toggleOrderDropdown() {
+    var show = !this.data.orderDropdownShow;
+    this.setData({ orderDropdownShow: show });
+  },
+
+  loadOrderOptions() {
+    var that = this;
+    if (!app.globalData.isLogin || that.data.orderLoading) return;
+    that.setData({ orderLoading: true });
+    http.request(
+      "/member/scoreGame/bindableOrders",
+      "1",
+      "get",
+      {},
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function (info) {
+        var options = [];
+        if (info.code == 0) {
+          var list = info.data || [];
+          options = list.map(function (el) {
+            return {
+              orderNo: el.orderNo || '',
+              status: el.status,
+              statusText: el.status == 0 ? '未开始' : el.status == 1 ? '进行中' : el.status == 2 ? '已完成' : el.status == 3 ? '已取消' : '未知',
+              infoText: (el.roomName || '') + ' ' + that.formatFullTime(el.startTime) + '-' + that.formatHourTime(el.endTime),
+            };
+          });
+        }
+        that.setData({ orderOptions: options, orderLoading: false });
+        that.applyPendingOrder(true);
+      },
+      function () {
+        that.setData({ orderLoading: false });
+      }
+    );
+  },
+
+  // 从订单详情进入时，默认选中携带的订单（订单列表加载完成后 isFinal=true 收尾）
+  applyPendingOrder(isFinal) {
+    var pending = this.data.pendingOrderNo;
+    if (!pending || this.data.selectedOrderNo) return;
+    var list = this.data.orderOptions || [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el.orderNo == pending && (el.status == 0 || el.status == 1)) {
+        this.setData({
+          selectedOrderNo: el.orderNo,
+          selectedOrderInfo: el.infoText,
+          pendingOrderNo: '',
+        });
+        return;
+      }
+    }
+    if (isFinal) {
+      // 订单不可关联或已被占用，不再尝试
+      this.setData({ pendingOrderNo: '' });
+    }
+  },
+
+  // 开始时间显示完整（月-日 时:分）
+  formatFullTime(time) {
+    if (!time) return '';
+    return Moment(time, 'YYYY/MM/DD HH:mm').format('MM-DD HH:mm');
+  },
+
+  // 时间只要小时部分，例如 18:01
+  formatHourTime(time) {
+    if (!time) return '';
+    return Moment(time, 'YYYY/MM/DD HH:mm').format('HH:mm');
+  },
+
+  onOrderSelect(e) {
+    var status = e.currentTarget.dataset.status;
+    if (status != 0 && status != 1) {
+      wx.showToast({ title: '仅未开始或进行中的订单可关联', icon: 'none' });
+      return;
+    }
+    this.setData({
+      selectedOrderNo: e.currentTarget.dataset.no,
+      selectedOrderInfo: e.currentTarget.dataset.info,
+      orderDropdownShow: false,
+    });
+  },
+
+  clearOrderSelect() {
+    this.setData({ selectedOrderNo: '', selectedOrderInfo: '' });
   },
 
   // ===== 茶水费开关 =====
@@ -261,11 +363,13 @@ Page({
         mode: form.mode,
         multiple: form.multiple,
         gratuity: form.gratuityEnabled === 1 ? 1 : 0,
+        orderNo: that.data.selectedOrderNo || '',
       },
       app.globalData.userDatatoken.accessToken,
       "创建中...",
       function (info) {
         if (info.code == 0) {
+          that.setData({ selectedOrderNo: '', selectedOrderInfo: '', orderDropdownShow: false });
           wx.navigateTo({
             url: '/pages/game/room?gameId=' + info.data.gameId,
           });

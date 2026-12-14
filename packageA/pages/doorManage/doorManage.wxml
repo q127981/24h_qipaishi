@@ -70,6 +70,10 @@
           <iconfont name="shebeiguanli1" size="28"></iconfont>
           <text>设备管理</text>
         </navigator>
+        <view class="item" bind:tap="setKtv" data-id="{{storeId}}">
+          <iconfont name="KTV" size="28"></iconfont>
+          <text>KTV设置</text>
+        </view>
         <view class="item" bind:tap="resetQrCode" data-id="{{storeId}}">
           <iconfont name="xiaochengxuma" size="28"></iconfont>
           <text>一键重新生成全部小程序码</text>
@@ -128,7 +132,7 @@
         </navigator>
         <navigator class="item" url="/packageA/pages/cleaner/cleaner?storeId={{storeId}}&storeName={{storeName}}">
           <iconfont name="shangmenjiazheng" size="28"></iconfont>
-          <text>保洁员管理</text>
+          <text>保洁管理</text>
         </navigator>
         <navigator class="item" url="../faceBlacklist/faceBlacklist?storeId={{storeId}}">
           <iconfont name="heimingdan" size="28"></iconfont>

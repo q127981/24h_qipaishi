@@ -19,6 +19,100 @@
   letter-spacing: 1rpx;
 }
 
+/* ========== 二选一显著提醒 ========== */
+.exclusive-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  padding: 22rpx 24rpx;
+  margin-bottom: 26rpx;
+  background: linear-gradient(135deg, #fff7e6, #ffefd5);
+  border: 2rpx solid #ffd591;
+  border-radius: 16rpx;
+  box-shadow: 0 4rpx 14rpx rgba(217, 119, 6, 0.12);
+}
+
+.exclusive-tip-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.exclusive-tip-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #ad6800;
+  line-height: 1.4;
+}
+
+.exclusive-tip-text {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #b87a00;
+  line-height: 1.5;
+}
+
+/* ========== 折叠 TAB ========== */
+.sync-tab {
+  margin-bottom: 26rpx;
+}
+
+.sync-tab-header {
+  background: #ffffff;
+  border-radius: 18rpx;
+  padding: 26rpx 26rpx 22rpx;
+  box-shadow: 0 4rpx 18rpx rgba(0, 0, 0, 0.05), 0 0 0 1rpx rgba(0, 0, 0, 0.03);
+}
+
+.sync-tab-header--active {
+  background: #fafcfb;
+}
+
+.sync-tab-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sync-tab-title {
+  display: flex;
+  align-items: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1a2b1f;
+  letter-spacing: 0.5rpx;
+}
+
+.sync-tab-title::before {
+  content: '';
+  flex-shrink: 0;
+  width: 8rpx;
+  height: 30rpx;
+  margin-right: 14rpx;
+  border-radius: 4rpx;
+  background: linear-gradient(180deg, #6cc47f, #3d8a4f);
+}
+
+.sync-tab-desc {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  margin-top: 16rpx;
+  padding: 14rpx 18rpx;
+  background: #f0f7f2;
+  border-radius: 12rpx;
+}
+
+.sync-tab-desc-text {
+  flex: 1;
+  font-size: 22rpx;
+  color: #3e8a52;
+  line-height: 1.55;
+}
+
+.sync-tab-body {
+  margin-top: 20rpx;
+}
+
 /* ========== 列表顶部提示 ========== */
 .list-tip {
   display: flex;
@@ -96,6 +190,16 @@
   flex: 0 0 180rpx;
 }
 
+/* 按具体房间表格列 */
+.th-room-name {
+  flex: 1;
+  padding: 0 10rpx;
+}
+
+.th-room-status {
+  flex: 0 0 160rpx;
+}
+
 /* 空状态 */
 .table-empty {
   padding: 90rpx 0;
@@ -158,6 +262,15 @@
   padding-top: 0;
 }
 
+.td-room-name {
+  flex: 1;
+  padding: 0 10rpx;
+}
+
+.td-room-status {
+  flex: 0 0 160rpx;
+}
+
 /* 包间类型名称 */
 .type-name {
   font-size: 28rpx;
@@ -165,6 +278,12 @@
   font-weight: 600;
   word-break: break-all;
   text-align: center;
+}
+
+/* 房间ID 辅助文字（按具体房间同步列表） */
+.room-id-text {
+  font-size: 20rpx;
+  color: #9aa69d;
 }
 
 /* 状态标签 */
@@ -185,6 +304,11 @@
 }
 
 .status-updated {
+  background: #fff4e5;
+  color: #d97706;
+}
+
+.status-unsynced {
   background: #fff4e5;
   color: #d97706;
 }

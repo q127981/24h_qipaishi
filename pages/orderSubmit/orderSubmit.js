@@ -118,11 +118,26 @@ Page({
       yajinShow: false, //押金开台
     });
     if (that.data.showYeepay && that.data.orderNo) {
-      //支付完过来的 清除跳转标记
-      that.setData({
-        showYeepay: false,
-      });
-      that.getOrderInfoData();
+      //从收银台半屏返回：referrerInfo.appId匹配本次发起支付的收银台appId即确认来源。
+      //支付完成返回（新版收银台extraData带payStatus=SUCCESS）、取消支付或手动关闭返回，统一静默查单确认：
+      //订单由支付回调异步创建需重试查询，查到（=已支付）自动跳转订单详情，未支付则查不到静默结束；
+      //兼容旧版收银台（extraData无payStatus），期间用户点击预定会立即终止本次确认并按新支付行为处理
+      let launchOpts = wx.getEnterOptionsSync();
+      let referrer = (launchOpts && launchOpts.referrerInfo) || {};
+      let extraData = referrer.extraData || {};
+      if (that.payingAppId && referrer.appId === that.payingAppId) {
+        that.setData({
+          goPage: true,
+          showYeepay: false,
+        });
+        that.getOrderInfoData(extraData.payStatus === "SUCCESS");
+      } else {
+        //非本次收银台半屏返回：不做任何自动处理
+        console.log("非支付返回，不处理");
+        that.setData({
+          showYeepay: false,
+        });
+      }
     }else{
       console.log('不是从支付过来的');
       //不是从支付过来的
@@ -166,7 +181,10 @@ Page({
   /**
    * 生命周期函数--监听页面卸载
    */
-  onUnload() {},
+  onUnload() {
+    //页面卸载后停止支付结果确认轮询，避免误跳转
+    this.pageUnloaded = true;
+  },
 
   /**
    * 页面相关事件处理函数--监听用户下拉动作
@@ -647,6 +665,12 @@ Page({
       wxpay = true;
     }
     let preSubmit = that.data.typeIndex == 3; //是否预支付
+    //用户再次点击预定视为一次新的支付行为：终止上一轮支付结果确认，直接重新发起支付
+    that.resolveGen = (that.resolveGen || 0) + 1;
+    that.resolvingOrder = false;
+    that.setData({
+      showYeepay: false,
+    });
     http.request(
       "/member/order/preOrder",
       "1",
@@ -675,19 +699,31 @@ Page({
           if (that.data.roominfodata.deposit > 0 || payType == 1) {
             //唤起微信支付
             if (info.data.payPrice > 0) {
+              //记录本次支付对应的订单号与收银台小程序appId：返回页面时(onShow)通过referrerInfo匹配支付来源
+              that.payingOrderNo = info.data.orderNo;
+              that.payingAppId = info.data.appId;
+              that.setData({
+                showYeepay: true,
+              });
               if (info.data.prePayTn) {
                 wx.openEmbeddedMiniProgram({
                   appId: info.data.appId,
                   envVersion: "release",
                   path: info.data.prePayTn,
                   success: (res) => {
-                    that.setData({
-                      showYeepay: true
-                    })
+                    console.log("打开半屏支付小程序成功");
                   },
                   fail: (err) => {
+                    //半屏未打开（如加载中被关闭/取消）：未产生支付，清除支付标记
+                    that.setData({
+                      showYeepay: false,
+                    });
+                    let msg = "支付未完成";
+                    if (err && err.errMsg && err.errMsg.indexOf("cancel") > -1) {
+                      msg = "已取消支付";
+                    }
                     wx.showToast({
-                      title: err,
+                      title: msg,
                       icon: "none",
                     });
                   },
@@ -760,48 +796,111 @@ Page({
         that.setData({
           goPage: true,
         });
-        that.getOrderInfoData();
+        //原生支付成功回调是确定性结果
+        that.getOrderInfoData(true);
       },
       fail: function (res) {
-        console.log("*************支付失败");
-        wx.showToast({
-          title: "支付失败!",
-          icon: "error",
-        });
-        //console.log('*************支付失败');
+        console.log("*************支付失败", res);
+        let errMsg = (res && res.errMsg) || "";
+        if (errMsg.indexOf("cancel") > -1) {
+          //用户取消支付：清除支付标记，无需确认支付结果
+          that.setData({
+            showYeepay: false,
+          });
+        } else {
+          wx.showToast({
+            title: "支付失败!",
+            icon: "error",
+          });
+        }
       },
       complete: function (res) {
         //console.log('*************支付完成');
       },
     });
   },
-  //获取订单详情
-  getOrderInfoData: function (e) {
+  //获取订单详情（支付后确认订单是否创建成功；订单由支付回调异步创建，需重试查询）
+  //surePaid：收银台extraData已确认支付成功时为true，超时未查到订单则提示用户手动查看；保守确认时超时静默
+  getOrderInfoData: function (surePaid) {
     var that = this;
-    http.request(
-      "/member/order/getOrderInfoByNo",
-      "1",
-      "get",
-      {
-        orderNo: that.data.orderNo,
-      },
-      app.globalData.userDatatoken.accessToken,
-      "获取中...",
-      function success(info) {
-        if (info.code === 0) {
-          //进入订单详情页  订单由支付回调函数创建
-          // setTimeout(function () {
-          wx.navigateTo({
-            url:
-              "../orderDetail/orderDetail?toPage=true&orderNo=" +
-              that.data.orderNo,
-          });
-          // }, 1200);
-        } else {
+    //防止 onShow 与支付回调重复触发
+    if (that.resolvingOrder) {
+      return;
+    }
+    //确认对象固定为发起支付时对应的订单号（避免被后续提交覆盖导致查错订单）
+    let orderNo = that.payingOrderNo || that.data.orderNo;
+    if (!orderNo) {
+      return;
+    }
+    that.resolvingOrder = true;
+    let gen = that.resolveGen || 0; //确认轮次：用户重新点击预定后失效
+    let maxTry = 10; //最多查询10次（约12秒），等待支付回调创建订单
+    let tryCount = 0;
+    let queryOrder = function () {
+      if (that.pageUnloaded || gen !== that.resolveGen) {
+        //页面已卸载或用户已重新发起支付：停止确认
+        that.resolvingOrder = false;
+        return;
+      }
+      tryCount++;
+      http.request(
+        "/member/order/getOrderInfoByNo",
+        "1",
+        "get",
+        {
+          orderNo: orderNo,
+        },
+        app.globalData.userDatatoken.accessToken,
+        "",
+        function success(info) {
+          if (that.pageUnloaded || gen !== that.resolveGen) {
+            that.resolvingOrder = false;
+            return;
+          }
+          if (info.code === 0) {
+            //订单已创建（支付成功），进入订单详情页
+            that.resolvingOrder = false;
+            that.setData({
+              showYeepay: false,
+            });
+            wx.navigateTo({
+              url:
+                "../orderDetail/orderDetail?toPage=true&orderNo=" + orderNo,
+            });
+          } else if (tryCount < maxTry) {
+            setTimeout(queryOrder, 1200);
+          } else {
+            //多次查询未确认到订单：恢复状态（已确认支付成功时提示用户手动查看，保守确认时静默结束）
+            that.resolvingOrder = false;
+            that.setData({
+              showYeepay: false,
+            });
+            if (surePaid) {
+              wx.showToast({
+                title: "支付结果确认中，请稍后在订单列表查看",
+                icon: "none",
+                duration: 3000,
+              });
+            }
+          }
+        },
+        function fail(info) {
+          if (that.pageUnloaded || gen !== that.resolveGen) {
+            that.resolvingOrder = false;
+            return;
+          }
+          if (tryCount < maxTry) {
+            setTimeout(queryOrder, 1200);
+          } else {
+            that.resolvingOrder = false;
+            that.setData({
+              showYeepay: false,
+            });
+          }
         }
-      },
-      function fail(info) {}
-    );
+      );
+    };
+    queryOrder();
   },
   tuangouCancel() {
     this.setData({

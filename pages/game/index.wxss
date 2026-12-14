@@ -126,7 +126,7 @@ page { background: #f4f5f7; }
   color: #999;
   letter-spacing: 1rpx;
 }
-.card-body { padding: 4rpx 24rpx 22rpx; }
+.card-body { padding: 4rpx 14rpx 12rpx; }
 
 /* ==================== 当前对局（淡色底 + 深色文字）==================== */
 .current-game {
@@ -141,7 +141,7 @@ page { background: #f4f5f7; }
   display: flex;
   align-items: stretch;
   gap: 16rpx;
-  padding: 24rpx 28rpx;
+  padding: 14rpx 28rpx;
 }
 
 .cg-hero-left {
@@ -192,7 +192,7 @@ page { background: #f4f5f7; }
   align-items: center;
   padding: 4rpx 12rpx;
   border-radius: 14rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: #5aab6e;
   background: rgba(90, 171, 110, 0.1);
@@ -514,6 +514,122 @@ page { background: #f4f5f7; }
   background: #e8f5ec;
   color: #5AAB6E;
   border-color: #5AAB6E;
+}
+
+/* 关联订单下拉选择 */
+.order-select {
+  flex: 1;
+  margin-left: 30rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64rpx;
+  padding: 8rpx 20rpx;
+  background: #f7f8fa;
+  border: 2rpx solid #ebedf0;
+  border-radius: 10rpx;
+}
+.order-select-placeholder {
+  font-size: 24rpx;
+  color: #999;
+}
+.order-select-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.order-select-no {
+  font-size: 24rpx;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+.order-select-info {
+  font-size: 26rpx;
+  color: #0044fd;
+  margin-top: 2rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.order-clear {
+  margin-left: 12rpx;
+  padding: 6rpx 18rpx;
+  font-size: 22rpx;
+  color: #999;
+  background: #ececec;
+  border-radius: 20rpx;
+}
+.order-arrow {
+  display: flex;
+  margin-left: 12rpx;
+  transition: transform 0.2s;
+}
+.order-arrow.rotate {
+  transform: rotate(180deg);
+}
+.order-dropdown {
+  max-height: 360rpx;
+  overflow-y: auto;
+  background: #f7f8fa;
+  border: 2rpx solid #ebedf0;
+  border-radius: 10rpx;
+  margin-top: 8rpx;
+  padding: 16rpx;
+  box-sizing: border-box;
+}
+.order-dropdown-item {
+  display: flex;
+  flex-direction: column;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  background: #fff;
+  border: 1rpx solid #e5e5ea;
+  border-radius: 16rpx;
+}
+.order-dropdown-item:last-child {
+  margin-bottom: 0;
+}
+.order-dropdown-item.active {
+  background: #e8f5ec;
+  border-color: #5AAB6E;
+}
+.order-item-no {
+  font-size: 28rpx;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+.order-dropdown-item.active .order-item-no {
+  color: #5AAB6E;
+}
+.order-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.order-item-status {
+  margin-left: 12rpx;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+.order-item-status.status-0 { color: #ff976a; }
+.order-item-status.status-1 { color: #5AAB6E; }
+.order-item-status.status-2 { color: #999; }
+.order-item-status.status-3 { color: #c8c9cc; }
+.order-dropdown-item.disabled {
+  opacity: 0.45;
+}
+.order-item-info {
+  font-size: 26rpx;
+  color: #0044fd;
+  margin-top: 4rpx;
+}
+.order-dropdown-tip {
+  padding: 30rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: #999;
 }
 
 /* 倍率快捷选项（合并显示，更紧凑）*/

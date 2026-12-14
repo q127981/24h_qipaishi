@@ -46,6 +46,10 @@ Page({
    */
   onShow: function () {
     let that = this;
+    // 同步底部自定义 tabBar 选中项
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().refresh()
+    }
     that.setData({
       isLogin: app.globalData.isLogin,
     })

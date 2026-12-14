@@ -20,32 +20,43 @@ const checkPhone = value => {
     const result = reg.test(value)
     return result
 }
- //门禁	1 //空开	2 //云喇叭	3 //灯具 4 //密码锁 5 //网关 6 //插座 7
-//锁球器控制器（12V） 8//人脸门禁机 9//智能语音喇叭 10 //二维码识别器 11
-//红外控制器 12//三路控制器 13//AI锁球器 14//计时器 16
-function getDeviceTypeName(type){
-  switch(type){
-    case 1: return '磁力锁门禁';
-    case 2: return '空开';
-    case 3: return '云喇叭';
-    case 4: return '灯具';
-    case 5: return '智能锁';
-    case 6: return '智能锁网关';
-    case 7: return '插座';
-    case 8: return '锁球器控制器（12V）';
-    case 9: return '人脸门禁机';
-    case 10: return '智能语音喇叭';
-    case 11: return '二维码识别器';
-    case 12: return '红外控制器';
-    case 13: return '三路控制器';
-    case 14: return 'AI锁球器';
-    case 16: return '计时器';
-    case 17: return '点歌机';
-  }
+//设备类型清单（唯一维护处：新增/调整设备类型只需改这里，顺序按业务约定而非ID排序）
+const DEVICE_TYPES = [
+  { value: 1, name: '磁力锁门禁' },
+  { value: 2, name: '空开' },
+  { value: 7, name: '插座' },
+  { value: 3, name: '云喇叭' },
+  { value: 10, name: '智能语音喇叭' },
+  { value: 4, name: '灯具' },
+  { value: 5, name: '智能锁' },
+  { value: 6, name: '智能锁网关' },
+  { value: 13, name: '三路控制器' },
+  { value: 14, name: 'AI锁球器' },
+  { value: 16, name: '计时器' },
+  { value: 8, name: '锁球器控制器（12V）' },
+  { value: 9, name: '人脸门禁机' },
+  { value: 11, name: '二维码识别器' },
+  { value: 12, name: '红外控制器' },
+  { value: 17, name: '点歌机' },
+  { value: 18, name: '智能BOX' },
+  { value: 19, name: '智能调档模块' },
+  { value: 20, name: '蓝牙音箱' },
+]
+
+function getDeviceTypeName(type) {
+  const item = DEVICE_TYPES.find((it) => it.value === type)
+  return item ? item.name : ''
 }
+
+//设备类型选项（供设备筛选下拉、添加设备 picker 使用）
+function getDeviceTypeOptions() {
+  return DEVICE_TYPES.map((it) => ({ value: it.value, text: it.name }))
+}
+
 module.exports = {
   formatTime,
   formatNumber,
   checkPhone,
   getDeviceTypeName,
+  getDeviceTypeOptions,
 }

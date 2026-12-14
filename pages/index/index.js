@@ -39,6 +39,9 @@ Page({
     showGroupsPay: false, // 是否展示团购券信息
     groupPays: [], // 优惠券信息
     clickItem: 0, // 点击的团购券位置 默认0
+    orderPickerShow: false, // 订单快捷操作弹窗
+    unfinishedOrders: [],
+    orderAction: '', // openDoor 或 renew
     selectedRoomId: null,   // 选择的id
     svgWidth: 0, // 初始化宽度
     svgHeight: 0 // 初始化高度
@@ -119,6 +122,10 @@ Page({
    */
   onShow() {
     console.log("onShow index");
+    // 同步底部自定义 tabBar 选中项
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().refresh()
+    }
     var that = this;
     var _app = getApp();
     that.setData({
@@ -210,14 +217,15 @@ Page({
    * 生命周期函数--监听页面隐藏
    */
   onHide() {
-
+    this.resetOrderAction();
   },
 
   /**
    * 生命周期函数--监听页面卸载
    */
   onUnload() {
-
+    this._orderQueryToken = null;
+    this._orderNavigating = false;
   },
 
   /**
@@ -292,6 +300,34 @@ Page({
       requestArr.push(key + '=' + aobject.disabledTimeSlot[key]);
     });
   },
+  // 待清洁房间是否允许预订：本地门店配置缺失（网络异常或未加载）时重新拉取，避免误判为"禁止预订"
+  resolveClearOpen(cb) {
+    var that = this
+    var cfg = that.data.doorinfodata || {}
+    if (cfg.clearOpen === true || cfg.clearOpen === false) {
+      cb(cfg.clearOpen)
+      return
+    }
+    http.request(
+      "/member/index/getStoreInfo" + '/' + that.data.storeId,
+      "1",
+      "get",
+      { lat: that.data.lat, lon: that.data.lon },
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function success(info) {
+        if (info.code == 0 && info.data) {
+          that.setData({ doorinfodata: info.data })
+          cb(info.data.clearOpen === true)
+        } else {
+          cb(null)
+        }
+      },
+      function fail() {
+        cb(null)
+      }
+    )
+  },
   goStudy() {
     let that = this
     let roomid = that.data.selectedRoomId
@@ -304,34 +340,46 @@ Page({
     let list = that.data.doorlistArr
     let selectedRoom = list.find(item => item.roomId === roomid);
     console.log(selectedRoom)
+    //网络异常时列表可能已被刷新，选中房间不存在则提示重新选择，避免误判状态
+    if (!selectedRoom) {
+      wx.showToast({ title: '房间信息已更新，请重新选择', icon: 'none' })
+      return
+    }
 
     var atime = '';
     if (that.data.timeselectindex >= 0)
       atime = that.data.timeDayArr[that.data.timeselectindex];
     var storeId = that.data.storeId
     if (selectedRoom.status == 2) {
-      if (that.data.doorinfodata.clearOpen) {
-        wx.showModal({
-          title: '提示',
-          content: '您选择的此场地暂未清洁，介意请勿预订！',
-          confirmText: '继续预定',
-          complete: (res) => {
-            if (res.confirm) {
-              wx.navigateTo({
-                url: '../orderSubmit/orderSubmit?roomId=' + selectedRoom.roomId + '&daytime=' + atime + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
-              })
-            } else if (res.cancel) {
-              //console.log('用户点击取消')
+      that.resolveClearOpen(function (clearOpen) {
+        if (clearOpen === null) {
+          wx.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+          return
+        }
+        if (clearOpen) {
+          wx.showModal({
+            title: '提示',
+            content: '您选择的此场地暂未清洁，介意请勿预订！',
+            confirmText: '继续预定',
+            complete: (res) => {
+              if (res.confirm) {
+                wx.navigateTo({
+                  url: '../orderSubmit/orderSubmit?roomId=' + selectedRoom.roomId + '&daytime=' + atime + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
+                })
+              } else if (res.cancel) {
+                //console.log('用户点击取消')
+              }
             }
-          }
-        })
-      } else {
-        wx.showModal({
-          title: '提示',
-          content: '房间暂未清洁，禁止预订！',
-          showCancel: false
-        })
-      }
+          })
+        } else {
+          wx.showModal({
+            title: '提示',
+            content: '房间暂未清洁，禁止预订！',
+            showCancel: false
+          })
+        }
+      })
+      return
     } else {
       wx.navigateTo({
         url: '../orderSubmit/orderSubmit?roomId=' + selectedRoom.roomId + '&daytime=' + atime + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
@@ -351,28 +399,35 @@ Page({
       atime = that.data.timeDayArr[that.data.timeselectindex];
     var storeId = that.data.storeId
     if (status == 2) {
-      if (that.data.doorinfodata.clearOpen) {
-        wx.showModal({
-          title: '提示',
-          content: '您选择的此场地暂未清洁，介意请勿预订！',
-          confirmText: '继续预定',
-          complete: (res) => {
-            if (res.confirm) {
-              wx.navigateTo({
-                url: '../orderSubmit/orderSubmit?roomId=' + aroomid + '&goPage=1' + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
-              })
-            } else if (res.cancel) {
-              //console.log('用户点击取消')
+      that.resolveClearOpen(function (clearOpen) {
+        if (clearOpen === null) {
+          wx.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+          return
+        }
+        if (clearOpen) {
+          wx.showModal({
+            title: '提示',
+            content: '您选择的此场地暂未清洁，介意请勿预订！',
+            confirmText: '继续预定',
+            complete: (res) => {
+              if (res.confirm) {
+                wx.navigateTo({
+                  url: '../orderSubmit/orderSubmit?roomId=' + aroomid + '&goPage=1' + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
+                })
+              } else if (res.cancel) {
+                //console.log('用户点击取消')
+              }
             }
-          }
-        })
-      } else {
-        wx.showModal({
-          title: '提示',
-          content: '房间暂未清洁，禁止预订！',
-          showCancel: false
-        })
-      }
+          })
+        } else {
+          wx.showModal({
+            title: '提示',
+            content: '房间暂未清洁，禁止预订！',
+            showCancel: false
+          })
+        }
+      })
+      return
     } else {
       wx.navigateTo({
         url: '../orderSubmit/orderSubmit?roomId=' + aroomid + '&goPage=1' + '&storeId=' + storeId + '&timeselectindex=' + that.data.timeselectindex,
@@ -687,51 +742,132 @@ Page({
       url: '../door/door',
     })
   },
-  openDoor(e) {
-    var that = this;
-    // let aindex = e.currentTarget.dataset.index;
-    if (app.globalData.isLogin) {
-      http.request(
-        "/member/order/getOrderInfo",
-        "1",
-        "get", {
-      },
-        app.globalData.userDatatoken.accessToken,
-        "获取中...",
-        function success(info) {
-          console.info('订单信息===');
-          if (info.code === 0 && info.data) {
-            //有订单  调用开门 先开大门
-            that.openStoreDoor(info.data);
-            let startTime = new Date(info.data.startTime);
-            if (info.data.status == 0 && startTime > Date.now()) {
-              wx.showModal({
-                title: '温馨提示',
-                content: '当前还未到预约时间，是否提前开始消费？',
-                success: function (res) {
-                  if (res.confirm) {
-                    that.openRoomDoor(info.data);
-                  }
-                }
-              })
-            } else {
-              that.openRoomDoor(info.data);
-            }
-          } else {
-            wx.showModal({
-              title: '温馨提示',
-              content: '当前无有效订单，请先下单！',
-              showCancel: false,
-              success(res) {
-              }
-            })
-          }
-        },
-        function fail(info) {
+  openDoor() {
+    this.loadUnfinishedOrders('openDoor');
+  },
+  // 每次操作重新查单，开门在卡片内操作，单订单续费直接进入详情。
+  loadUnfinishedOrders(action) {
+    if (!app.globalData.isLogin) {
+      this.gotologin();
+      return;
+    }
+    if (this._orderQueryToken || this._orderNavigating || this.data.orderPickerShow) return;
+    const queryToken = {};
+    this._orderQueryToken = queryToken;
+    http.request(
+      '/member/order/getUnfinishedOrders',
+      '1',
+      'get',
+      {},
+      app.globalData.userDatatoken.accessToken,
+      '获取中...',
+      (info) => {
+        // 页面已离开或请求已失效时，不再弹窗或跳转。
+        if (this._orderQueryToken !== queryToken) return;
+        this._orderQueryToken = null;
+        if (!info || info.code !== 0 || !Array.isArray(info.data)) {
+          wx.showModal({
+            title: '提示',
+            content: (info && info.msg) || '获取订单失败，请稍后重试',
+            showCancel: false,
+          });
+          return;
         }
-      )
+        const orders = info.data.map((order) => ({
+          ...order,
+          startTimeText: this.formatOrderPickerTime(order.startTime),
+          endTimeText: this.formatOrderPickerTime(order.endTime),
+        }));
+        if (!orders.length) {
+          wx.showModal({
+            title: '温馨提示',
+            content: '当前无未完成订单，请先下单！',
+            showCancel: false,
+          });
+        } else if (orders.length === 1 && action === 'renew') {
+          this.executeOrderAction(orders[0], 'renew');
+        } else {
+          this.setData({
+            unfinishedOrders: orders,
+            orderAction: action,
+            orderPickerShow: true,
+          });
+        }
+      },
+      () => {
+        if (this._orderQueryToken !== queryToken) return;
+        this._orderQueryToken = null;
+        wx.showModal({
+          title: '提示',
+          content: '获取订单失败，请检查网络后重试',
+          showCancel: false,
+        });
+      }
+    );
+  },
+  formatOrderPickerTime(time) {
+    if (!time) return '';
+    const date = Moment(time, 'YYYY/MM/DD HH:mm');
+    return date.format(date.year() === Moment().year() ? 'MM.DD HH:mm' : 'YYYY.MM.DD HH:mm');
+  },
+  // 只响应当前弹窗内对应订单的按钮，关闭弹窗后忽略重复点击。
+  onOrderActionTap(e) {
+    if (!this.data.orderPickerShow || this._orderNavigating) return;
+    const { orderNo, action } = e.currentTarget.dataset;
+    const allowed = this.data.orderAction === 'renew'
+      ? action === 'renew'
+      : this.data.orderAction === 'openDoor' && (action === 'store' || action === 'room');
+    if (!allowed) return;
+    const order = this.data.unfinishedOrders.find((item) => item.orderNo === orderNo);
+    if (!order) return;
+    this.onOrderPickerClose();
+    this.executeOrderAction(order, action);
+  },
+  onOrderPickerClose() {
+    this.setData({
+      orderPickerShow: false,
+      unfinishedOrders: [],
+      orderAction: '',
+    });
+  },
+  executeOrderAction(order, action) {
+    if (action === 'renew') {
+      if (this._orderNavigating) return;
+      this._orderNavigating = true;
+      wx.navigateTo({
+        url: '/pages/orderDetail/orderDetail?orderNo=' + encodeURIComponent(order.orderNo) + '&toPage=1',
+        complete: () => { this._orderNavigating = false; },
+      });
+    } else if (action === 'store') {
+      this.openStoreDoor(order);
+    } else if (action === 'room') {
+      this.openOrderRoom(order);
+    }
+  },
+  resetOrderAction() {
+    this._orderQueryToken = null;
+    this._orderNavigating = false;
+    this.onOrderPickerClose();
+  },
+  // 开门通电：保留开大门、提前消费确认及开房间门的原有流程。
+  openOrderRoom(data) {
+    var that = this;
+    // 先开大门
+    that.openStoreDoor(data);
+    // 原逻辑：未到预约时间需确认后再开房间门
+    let startTime = new Date(data.startTime);
+    if (data.status == 0 && startTime > Date.now()) {
+      wx.showModal({
+        title: '温馨提示',
+        content: '当前还未到预约时间，是否提前开始消费？',
+        success: function (res) {
+          if (res.confirm) {
+            that.openRoomDoor(data);
+          }
+        }
+      })
     } else {
-      that.gotologin();
+      that.openRoomDoor(data);
     }
   },
   //到登录界面
@@ -887,46 +1023,9 @@ Page({
   onClickHide() {
     this.setData({ show: false });
   },
-  // 续费 逻辑和开门一致 查看是否有订单 有的话拿出订单信息去续单
+  // 续费先选择未完成订单，再进入对应订单详情。
   roomRenew() {
-    var that = this;
-    if (app.globalData.isLogin) {
-      http.request(
-        "/member/order/getOrderInfo",
-        "1",
-        "get", {
-      },
-        app.globalData.userDatatoken.accessToken,
-        "获取中...",
-        function success(info) {
-          console.info('订单信息===');
-          if (info.code === 0 && info.data) {
-            wx.navigateTo({
-              url: `/pages/roomRenew/roomRenew?storeId=${info.data.storeId}&roomId=${info.data.roomId}`,
-            });
-          } else {
-            wx.showToast({
-              title: "当前无订单",
-              icon: "none",
-            });
-          }
-        },
-        function fail(info) {
-        }
-      )
-    } else {
-      that.gotologin();
-    }
-    // if (!this.data.currentOrder){
-    //     return wx.showToast({
-    //     title: "当前无订单",
-    //     icon: "none",
-    //   });
-    // }else{
-    //      wx.navigateTo({
-    //   url: `/pages/roomRenew/roomRenew?storeId=${this.data.currentOrder.storeId}&roomId=${this.data.currentOrder.roomId}`,
-    // });
-    // }
+    this.loadUnfinishedOrders('renew');
   },
   onShowReserve(e) {
     const list = e.currentTarget.dataset.list;

@@ -1,0 +1,73 @@
+<view class="page">
+  <!-- 点歌码设置 -->
+  <view class="panel">
+    <view class="block-head">
+      <view class="bar"></view>
+      <text class="block-title">点歌码设置</text>
+    </view>
+    <view class="switch-row">
+      <view class="switch-main">
+        <text class="switch-title">KTV自定义点歌码</text>
+        <text class="switch-desc">电视机上显示的 - {{ktvCustomQr ? '当前使用自定义点歌二维码' : '当前使用官方点歌二维码'}}</text>
+      </view>
+      <switch checked="{{ktvCustomQr}}" color="#5AAB6E" bindchange="onQrSwitchChange" />
+    </view>
+    <view class="tip-banner">
+      <text class="tip-icon">!</text>
+      <text class="tip-text">建议使用官方点歌二维码，自定义点歌码可能无法正常显示图片</text>
+    </view>
+  </view>
+
+  <!-- 倒计时提醒图片 -->
+  <view class="panel">
+    <view class="block-head">
+      <view class="bar"></view>
+      <text class="block-title">倒计时提醒图片</text>
+      <text class="block-extra">推荐尺寸 960×540</text>
+    </view>
+
+    <view class="img-item" wx:for="{{imgs}}" wx:key="field">
+      <view class="img-head">
+        <view class="img-box" bindtap="onPreview" data-field="{{item.field}}">
+          <image wx:if="{{item.url}}" class="img" src="{{item.url}}" mode="aspectFill" />
+          <view wx:else class="img-empty">暂无</view>
+        </view>
+        <view class="img-main">
+          <text class="img-label">{{item.label}}</text>
+          <text class="img-tip">{{item.url ? '点击图片可预览' : '尚未上传图片'}}</text>
+        </view>
+        <view class="img-btn" bindtap="onChoose" data-field="{{item.field}}">{{item.url ? '更换' : '上传'}}</view>
+      </view>
+
+      <view class="setting-box">
+        <view class="setting-grid">
+          <view class="setting-item">
+            <text class="setting-label">显示时间(秒)</text>
+            <input class="setting-input {{item.editing ? 'editing' : 'readonly'}}" type="number" value="{{item.duration}}" disabled="{{!item.editing}}" data-index="{{index}}" data-key="duration" placeholder="5-60" bindinput="onFieldInput" />
+            <text class="setting-range">5-60</text>
+          </view>
+          <view class="setting-item">
+            <text class="setting-label">X坐标</text>
+            <input class="setting-input {{item.editing ? 'editing' : 'readonly'}}" type="number" value="{{item.xAxis}}" disabled="{{!item.editing}}" data-index="{{index}}" data-key="xAxis" placeholder="1-999" bindinput="onFieldInput" />
+            <text class="setting-range">1-999</text>
+          </view>
+          <view class="setting-item">
+            <text class="setting-label">Y坐标</text>
+            <input class="setting-input {{item.editing ? 'editing' : 'readonly'}}" type="number" value="{{item.yAxis}}" disabled="{{!item.editing}}" data-index="{{index}}" data-key="yAxis" placeholder="1-999" bindinput="onFieldInput" />
+            <text class="setting-range">1-999</text>
+          </view>
+        </view>
+
+        <view class="item-actions">
+          <block wx:if="{{!item.editing}}">
+            <view class="action-btn edit" bindtap="onEdit" data-index="{{index}}">编辑</view>
+          </block>
+          <block wx:else>
+            <view class="action-btn cancel" bindtap="onCancel" data-index="{{index}}">取消</view>
+            <view class="action-btn save" bindtap="onSave" data-index="{{index}}">保存</view>
+          </block>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

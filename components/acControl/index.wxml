@@ -1,0 +1,60 @@
+<!-- 空调遥控弹窗（纯 UI，操作通过 bind:action 上报 {cmd}，bind:close 请求关闭） -->
+<view class="ac-modal {{show ? 'ac-modal--show' : ''}}" catchtap="onClose" catchtouchmove="stopPropagation">
+  <view class="ac-panel" catchtap="stopPropagation">
+    <view class="ac-panel__header">
+      <text class="ac-panel__title">空调控制</text>
+      <view class="ac-panel__close" catchtap="onClose">×</view>
+    </view>
+    <view class="ac-panel__body">
+      <!-- 温度 -->
+      <view class="ac-temp">
+        <view class="ac-round-btn" hover-class="ac-pressed" catchtap="onTemperature" data-delta="-1">−</view>
+        <view class="ac-temp__display">
+          <view class="ac-temp__value">{{temperature}}<text class="ac-temp__unit">°</text></view>
+          <text class="ac-temp__label">温 度</text>
+        </view>
+        <view class="ac-round-btn" hover-class="ac-pressed" catchtap="onTemperature" data-delta="1">+</view>
+      </view>
+      <!-- 风量 -->
+      <view class="ac-fan">
+        <text class="ac-fan__label">风量</text>
+        <view class="ac-round-btn ac-round-btn--sm" hover-class="ac-pressed" catchtap="onFanSpeed" data-delta="-1">−</view>
+        <view class="ac-fan__dots">
+          <view wx:for="{{5}}" wx:key="index" class="ac-fan__dot {{fanSpeed > index ? 'ac-fan__dot--on' : ''}}"></view>
+        </view>
+        <view class="ac-round-btn ac-round-btn--sm" hover-class="ac-pressed" catchtap="onFanSpeed" data-delta="1">+</view>
+      </view>
+      <!-- 模式 -->
+      <view class="ac-modes">
+        <view class="ac-mode ac-mode--cool {{mode === 'cool' ? 'ac-mode--on' : ''}}" hover-class="ac-pressed" catchtap="onMode" data-mode="cool">
+          <text class="ac-mode__icon">❄</text>
+          <text class="ac-mode__text">制冷</text>
+        </view>
+        <view class="ac-mode ac-mode--heat {{mode === 'heat' ? 'ac-mode--on' : ''}}" hover-class="ac-pressed" catchtap="onMode" data-mode="heat">
+          <text class="ac-mode__icon">☀</text>
+          <text class="ac-mode__text">制热</text>
+        </view>
+        <view class="ac-mode ac-mode--auto {{mode === 'auto' ? 'ac-mode--on' : ''}}" hover-class="ac-pressed" catchtap="onMode" data-mode="auto">
+          <text class="ac-mode__icon">⇄</text>
+          <text class="ac-mode__text">自动</text>
+        </view>
+      </view>
+      <!-- 扫风 -->
+      <view class="ac-swings">
+        <view class="ac-swing {{verticalSwing ? 'ac-swing--on' : ''}}" hover-class="ac-pressed" catchtap="onVerticalSwing">
+          <text class="ac-swing__icon">↕</text>
+          <text>上下扫风</text>
+        </view>
+        <view class="ac-swing {{horizontalSwing ? 'ac-swing--on' : ''}}" hover-class="ac-pressed" catchtap="onHorizontalSwing">
+          <text class="ac-swing__icon">↔</text>
+          <text>左右扫风</text>
+        </view>
+      </view>
+      <!-- 电源 -->
+      <view class="ac-power">
+        <view class="ac-power__btn ac-power__btn--on" hover-class="ac-pressed" catchtap="onPowerOn">开机</view>
+        <view class="ac-power__btn ac-power__btn--off" hover-class="ac-pressed" catchtap="onPowerOff">关机</view>
+      </view>
+    </view>
+  </view>
+</view>

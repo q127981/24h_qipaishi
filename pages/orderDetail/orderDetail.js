@@ -1,7 +1,10 @@
 const app = getApp()
 var http = require('../../utils/http');
 var lock = require('../../utils/lock.js');
+var embeddedPay = require('../../utils/embeddedPay');
 var Moment = require('../../lib/moment.js');
+var acControl = require('../../utils/acControl.js');
+var bleSpeaker = require('../../utils/bleSpeaker.js');
 import drawQrcode from '../../utils/weapp.qrcode.min.js'
 // const { TABLE } = require('XrFrame/core/Component');
 
@@ -15,13 +18,15 @@ Page({
     cancelOrderShow: false, //订单取消弹窗
     cancelOrderSucShow: false, //取消成功弹窗
     kongtiaoShow: false,//空调控制显示
-    temperature: 26,
-    mode: '',
-    verticalSwing: false,
-    horizontalSwing: false,
-    fanSpeed: '',
-    fanDelta: '',
-    power: false,
+    //蓝牙放歌引导弹窗
+    btGuideShow: false,
+    btGuide: {},
+    btConnecting: false,
+    btGuideState: '',
+    btTipShow: false,
+    btAuthed: false, //音频解锁状态（本机蓝牙音频已解锁，可播放）
+    btEqIndex: 0,
+    btEqOptions: ['正常', '摇滚', '流行', '古典', '爵士', '乡村'],
     wifiShow: false,
     orderNo: '',//订单编码
     orderKey: '',//订单key  用于分享好友 直接打开使用
@@ -116,22 +121,32 @@ Page({
    * 生命周期函数--监听页面显示
    */
   onShow() {
+    var that = this;
+    //从半屏收银台返回：结束本次续费流程（关闭续费弹窗、清空续费选择），并延迟补刷确保续费时长已更新
+    var payBack = embeddedPay.onPageShow();
     this.getOrderInfoData();
     this.getCouponListData();
+    if (payBack) {
+      that.renewCancel();
+      embeddedPay.refreshAfterPay(function () {
+        that.getOrderInfoData();
+      }, 1, 3000);
+    }
   },
 
   /**
    * 生命周期函数--监听页面隐藏
    */
   onHide() {
-
+    //离开页面时确保不残留 BLE 连接（音箱只允许一条连接）
+    bleSpeaker.disconnect().catch(function () { })
   },
 
   /**
    * 生命周期函数--监听页面卸载
    */
   onUnload() {
-
+    bleSpeaker.disconnect().catch(function () { })
   },
 
   /**
@@ -203,6 +218,11 @@ Page({
     this.setData({
       modeIndex: +index,
       payType: newPayType,
+      // 同步重置支付方式选项的选中态，避免与 radio 内部状态残留不一致
+      payTypes: (this.data.payTypes || []).map((item) => ({
+        ...item,
+        checked: +item.value === newPayType,
+      })),
       select_pkg_index: -1,
       groupPayNo: '',
       groupPayTitle: '',
@@ -234,15 +254,14 @@ Page({
       select_pkg_index: pkgIndex,
       pkgId: pkgId,
       payType: 1,
+      // 同步重置支付方式选项的选中态（用新数组，避免旧引用残留）
+      payTypes: (that.data.payTypes || []).map((item) => ({
+        ...item,
+        checked: +item.value === 1,
+      })),
       newTime,
       totalPay: that.data.pkgList[pkgIndex].price,
     });
-    const payTypes = this.data.payTypes
-    payTypes[0].checked = true
-    payTypes[1].checked = false
-    this.setData({
-      payTypes: payTypes
-    })
   },
   convertEnableTime(enableTime) {
     if (
@@ -411,6 +430,352 @@ Page({
       url: '../changeDoor/changeDoor?orderInfo=' + JSON.stringify(orderInfo),
     })
   },
+  // 蓝牙放歌：展示连接引导弹窗
+  goBluetoothMusic() {
+    var that = this
+    var orderKey = that.data.OrderInfodata.orderKey || that.data.orderKey
+    if (!orderKey) {
+      wx.showToast({ title: '订单信息缺失', icon: 'none' })
+      return
+    }
+    that._btOrderKey = orderKey
+    // 指令帧统一由服务端下发，用户操作会校验订单是否进行中
+    bleSpeaker.setFrameProvider(function (action, extra) {
+      return new Promise(function (resolve, reject) {
+        http.request(
+          '/member/order/bluetoothCmd',
+          '1',
+          'post',
+          Object.assign({ orderKey: orderKey, action: action }, extra || {}),
+          app.globalData.userDatatoken.accessToken,
+          '',
+          function success(info) {
+            if (info.code == 0) {
+              resolve(info.data)
+            } else {
+              reject(new Error(info.msg || '获取指令失败'))
+            }
+          },
+          function fail() {
+            reject(new Error('网络异常'))
+          }
+        )
+      })
+    })
+    http.request(
+      '/member/order/bluetoothInfo?orderKey=' + encodeURIComponent(orderKey),
+      '1',
+      'get',
+      {},
+      app.globalData.userDatatoken.accessToken,
+      '',
+      function success(info) {
+        if (info.code != 0) {
+          wx.showModal({ content: info.msg || '该房间暂不支持蓝牙音箱', showCancel: false })
+          return
+        }
+        that.setData({
+          btGuideShow: true,
+          btGuide: info.data,
+          btGuideState: '',
+          btConnecting: false,
+        })
+        //换音箱才重置认证状态；同一音箱重新打开弹窗保持已认证，避免刚认证完又被刷新成未认证
+        if (that._btBleName !== info.data.bleName) {
+          that._btBleName = info.data.bleName
+          that._btAuthedAt = 0
+          that.setData({ btAuthed: false, btEqIndex: 0 })
+        }
+        that.checkAudioState()
+      },
+      function fail() {
+        wx.showToast({ title: '网络异常', icon: 'none' })
+      }
+    )
+  },
+  // 静默读取认证状态（A2DP 已连接且音频未锁定）
+  checkAudioState() {
+    var that = this
+    var bleName = that.data.btGuide.bleName
+    if (!bleName) {
+      return
+    }
+    //刚认证成功后 30 秒内不覆盖：设备广播约 2 秒才刷新一次，此时读到可能是旧值
+    if (that._btAuthedAt && Date.now() - that._btAuthedAt < 30000) {
+      return
+    }
+    bleSpeaker
+      .scanAdv(bleName, 3000)
+      .then(function (adv) {
+        that.setData({ btAuthed: that.isMyAudio(adv) })
+      })
+      .catch(function () { })
+  },
+  // 广播中的归属标签与本订单一致、且音频已解锁，才是本人已认证的音频
+  isMyAudio(adv) {
+    if (!adv) {
+      return false
+    }
+    var myTag = this.data.btGuide && this.data.btGuide.tag
+    return !!(adv.a2dp && !adv.locked && myTag && adv.tag && adv.tag === myTag)
+  },
+  // 本订单是否已认证过（按订单持久化，重开弹窗也保留）
+  btVerifiedKey() {
+    return 'btVerified_' + (this.data.orderKey || this.data.orderNo || '')
+  },
+  isBtVerified() {
+    try {
+      return !!wx.getStorageSync(this.btVerifiedKey())
+    } catch (e) {
+      return false
+    }
+  },
+  markBtVerified() {
+    try {
+      wx.setStorageSync(this.btVerifiedKey(), 1)
+    } catch (e) { }
+  },
+  // 自动清场：断开并忘记上一台手机与音箱的音频连接，让新用户能重新搜索到音箱
+  clearOtherPhone(bleName) {
+    var that = this
+    that.setData({ btGuideState: '正在重置音箱连接...' })
+    //用完即断：清场指令写完立即断开 BLE，不占用音箱唯一的连接名额
+    return bleSpeaker
+      .runOnce(
+        bleName,
+        function () {
+          //清场不触发断线自愈（自愈会重新认证并写标签）
+          return bleSpeaker.exec('disconnectA2dp', null, true)
+        },
+        { noTag: true }
+      )
+      .then(function () {
+        that.setData({
+          btConnecting: false,
+          btAuthed: false,
+          btGuideState: '检测到本机未连接到蓝牙音箱,请先去系统设置连接设备',
+        })
+      })
+      .catch(function (err) {
+        that.setData({
+          btConnecting: false,
+          btGuideState: (err && err.message) || '音箱正在被占用，请稍后重试',
+        })
+      })
+  },
+  // 音效切换（需音频已认证）
+  btEq(e) {
+    var that = this
+    var index = Number(e.currentTarget.dataset.index)
+    if (that.data.btConnecting || that._btEqBusy) {
+      return
+    }
+    if (!that.data.btAuthed) {
+      wx.showToast({ title: '请先点「连接认证」', icon: 'none' })
+      return
+    }
+    var bleName = that.data.btGuide.bleName
+    if (!bleName) {
+      return
+    }
+    if (wx.vibrateShort) {
+      wx.vibrateShort({ type: 'light' })
+    }
+    //串行执行：连点多次时不能并发建链，否则认证随机数会被覆盖导致失败
+    that._btEqBusy = true
+    that.setData({ btEqIndex: index })
+    //用完即断：连接->认证(校验音频属于本机)->写 EQ->断开
+    bleSpeaker
+      .runOnce(
+        bleName,
+        function () {
+          return bleSpeaker.exec('eq', { preset: index })
+        },
+        { expectTag: that.data.btGuide.tag }
+      )
+      .then(function (resp) {
+        that._btEqBusy = false
+        if (!resp || !resp.ok) {
+          wx.showToast({ title: '音效设置失败', icon: 'none' })
+          return
+        }
+        wx.showToast({ title: '音效·' + that.data.btEqOptions[index], icon: 'none', duration: 800 })
+      })
+      .catch(function (err) {
+        that._btEqBusy = false
+        wx.showToast({ title: (err && err.message) || '音效设置失败', icon: 'none' })
+      })
+  },
+  closeBtGuide() {
+    this.setData({ btGuideShow: false })
+  },
+  // 检测到未连接音频时，引导用户去系统蓝牙设置（安卓可直接跳转，iOS 无接口只能提示）
+  gotoBluetoothSetting() {
+    var that = this
+    if (wx.openSystemBluetoothSetting) {
+      wx.openSystemBluetoothSetting({
+        fail: function () {
+          that.showBluetoothGuide()
+        },
+      })
+      return
+    }
+    that.showBluetoothGuide()
+  },
+  showBluetoothGuide() {
+    this.setData({ btTipShow: true })
+  },
+  closeBtTip() {
+    this.setData({ btTipShow: false })
+  },
+  noop() { },
+  // 连接认证：本质是解锁手机与音箱的蓝牙音频，GATT 认证在后台自动完成
+  btConnectAuth() {
+    var that = this
+    if (that.data.btConnecting) {
+      return
+    }
+    var bleName = that.data.btGuide.bleName
+    if (!bleName) {
+      that.setData({ btGuideState: '音箱信息缺失，请关闭后重试' })
+      return
+    }
+    if (wx.vibrateShort) {
+      wx.vibrateShort({ type: 'light' })
+    }
+    that.setData({ btConnecting: true, btGuideState: '正在检查蓝牙音频状态...' })
+    // 先靠广播判断：已解锁就直接返回，绝不重连 BLE，避免打断正在播放的音乐
+    bleSpeaker
+      .scanAdv(bleName, 4000)
+      .then(function (adv) {
+        var myTag = (that.data.btGuide && that.data.btGuide.tag) || ''
+        //标签已确认属于本订单：说明本机此前已认证过
+        var isMine = !!(adv.hasTag && myTag && adv.tag && adv.tag === myTag)
+        if (!adv.a2dp) {
+          that.setData({
+            btConnecting: false,
+            btAuthed: false,
+            btGuideState: '检测到本机未连接到蓝牙音箱,请先去系统设置连接设备',
+          })
+          that.gotoBluetoothSetting()
+          return 'stop'
+        }
+        //固件在广播中回显归属标签：只有标签确实是别的订单时才清场；
+        //标签为空（首次使用/设备重启/重置后未绑定）不能据此判断归属，
+        //否则会误发 0x04 把本机刚连上的音频断开（iOS 还会自动重连一次）
+        if (adv.tag && !isMine) {
+          return 'clear'
+        }
+        if (adv.tag) {
+          //标签是本单但音频仍锁定 ⇒ 需要认证解锁
+          if (adv.locked) {
+            return null
+          }
+          that._btAuthedAt = Date.now()
+          that.markBtVerified()
+          that.setData({
+            btConnecting: false,
+            btAuthed: true,
+            btGuideState: '认证成功，享受音乐时间吧~',
+          })
+          wx.showToast({ title: '已认证，可直接播放', icon: 'none' })
+          return 'stop'
+        }
+        //无标签（首次使用/设备重启/A2DP 刚重新建链）：归属未知，不能据此判定成功，
+        //只有本订单在本机已认证过、且音频已解锁时才直接通过；否则必须走认证，
+        //否则设备会一直停在出厂模式（音频永久免认证），而且拿不到归属标签
+        if (!adv.locked && that.isBtVerified()) {
+          that._btAuthedAt = Date.now()
+          that.setData({
+            btConnecting: false,
+            btAuthed: true,
+            btGuideState: '认证成功，享受音乐时间吧~',
+          })
+          wx.showToast({ title: '已认证，可直接播放', icon: 'none' })
+          return 'stop'
+        }
+        return null
+      }, function () {
+        //读不到广播（BLE 仍连着或扫描失败）时不做重置，直接走认证，避免误断开本机音频
+        return null
+      })
+      .then(function (result) {
+        if (result === 'clear') {
+          return that.clearOtherPhone(bleName)
+        }
+        if (result === 'stop') {
+          return null
+        }
+        that.setData({ btGuideState: '正在认证...' })
+        //用完即断：连接->认证->断连；认证前会校验「音频是不是本机连的」
+        return bleSpeaker
+          .runOnce(
+            bleName,
+            function () {
+              //查 A2DP 状态；iOS 上刚建 BLE 时 A2DP 可能短暂断开，读到 0 先等重连再查一次
+              return bleSpeaker.exec('status').then(function (resp) {
+                if (resp && resp.data && resp.data[0] === 1) {
+                  return resp
+                }
+                return new Promise(function (resolve) {
+                  setTimeout(function () {
+                    resolve(bleSpeaker.exec('status').catch(function () { return null }))
+                  }, 1500)
+                })
+              })
+            },
+            { expectTag: that.data.btGuide.tag }
+          )
+          .then(function (resp) {
+            //兜底：旧固件 0x08 应答没有状态字段，用 0x05 再确认一次音频确实连着
+            if (resp && resp.data && resp.data[0] === 1) {
+              that._btAuthedAt = Date.now()
+              that.markBtVerified()
+              that.setData({
+                btConnecting: false,
+                btAuthed: true,
+                btGuideState: '认证成功，享受音乐时间吧~',
+              })
+              wx.showToast({ title: '认证成功', icon: 'none', duration: 2000 })
+              return
+            }
+            that.setData({
+              btConnecting: false,
+              btAuthed: false,
+              btGuideState: '检测到本机未连接到蓝牙音箱,请先去系统设置连接设备',
+            })
+            that.gotoBluetoothSetting()
+          })
+      })
+      .catch(function (err) {
+        var msg = (err && err.message) || '认证失败，请确认手机蓝牙已连接该音箱后重试'
+        that.setData({
+          btConnecting: false,
+          btAuthed: false,
+          btGuideState: msg,
+        })
+        if (msg.indexOf('未连接到蓝牙音箱') >= 0) {
+          that.gotoBluetoothSetting()
+          return
+        }
+        if (msg.indexOf('被其他手机占用') >= 0) {
+          //音频被别的订单手机占着：清场（断开并忘记对方）后提示去系统连接设备
+          that.clearOtherPhone(bleName)
+        }
+      })
+  },
+  // 麻将机调档位
+  goAdjustGate() {
+    wx.navigateTo({
+      url: '/packageA/pages/tiaodang/tiaodang?orderKey=' + (this.data.OrderInfodata.orderKey || '') +
+        '&roomName=' + encodeURIComponent(this.data.OrderInfodata.roomName || '') +
+        '&storeName=' + encodeURIComponent(this.data.OrderInfodata.storeName || ''),
+      fail(err) {
+        console.error('打开调档页失败', err)
+        wx.showToast({ title: '打开调档页失败：' + (err.errMsg || ''), icon: 'none' })
+      },
+    })
+  },
   //获取房间信息
   getRoomInfodata: function (roomId) {
     var that = this;
@@ -454,6 +819,7 @@ Page({
         that.setData({
           renewShow: true,
           modeIndex: 0,
+          payType: 1,
           couponId: '',
           submit_couponInfo: {},
           payTypes: [
@@ -467,6 +833,7 @@ Page({
         that.setData({
           renewShow: true,
           modeIndex: 0,
+          payType: 1,
           payTypes: [{ name: "微信支付", value: 1, checked: true }],
         });
       }
@@ -488,20 +855,21 @@ Page({
     })
   },
 
-  // 支付方式选择
+  // 支付方式选择（radio 原生事件兜底）
   radioChange(e) {
-    const type = e.detail.value;
-    const payTypes = this.data.payTypes;
-    if (type == 1) {
-      payTypes[0].checked = true;
-      payTypes[1].checked = false;
-      console.log(type, payTypes);
-    } else {
-      console.log(type, payTypes);
-
-      payTypes[0].checked = false;
-      payTypes[1].checked = true;
-    }
+    this.applyPayType(e.detail.value);
+  },
+  // 点击支付方式选项：不依赖 radio 内部状态，避免模式切换后 radio 选中态残留导致无法切换
+  onPayTypeTap(e) {
+    this.applyPayType(e.currentTarget.dataset.type);
+  },
+  // 统一设置支付方式，同步 payType 与各选项 checked 状态
+  applyPayType(type) {
+    type = +type;
+    const payTypes = (this.data.payTypes || []).map((item) => ({
+      ...item,
+      checked: +item.value === type,
+    }));
     this.setData({
       payType: type,
       payTypes: payTypes,
@@ -647,22 +1015,8 @@ Page({
         function success(info) {
           if (info.code == 0) {
             console.log('锁定微信支付订单');
-            if(pay.data.prePayTn){
-              wx.openEmbeddedMiniProgram({
-                appId: pay.data.appId,
-                envVersion: 'release',
-                path: pay.data.prePayTn,
-                success:(res)=>{
-                  console.log(res)
-                },
-                fail:(err)=>{
-                  wx.showToast({
-                    title: err,
-                    icon: 'none'
-                  })
-                }
-              })
-            }else{
+            //半屏收银台支付；无prePayTn时回退原生微信支付（payMent，原生逻辑不变）
+            if (!embeddedPay.launchPay(pay, that.data.renewOrderNo)) {
               that.payMent(pay);
             }
           } else {
@@ -1261,84 +1615,12 @@ Page({
     }
   },
 
-  hideModal() {
+  // 空调组件回调：关闭弹窗 / 上报控制指令
+  onAcClose() {
     this.setData({ kongtiaoShow: false });
   },
-
-  stopPropagation(e) {
-    // e.stopPropagation();
-  },
-
-  adjustTemperature(e) {
-    //调节温度 升高温度67 降低温度68
-    const delta = parseInt(e.currentTarget.dataset.delta);
-    if (delta == 1) {
-      this.sendKongtiaoControl(67);
-    } else {
-      this.sendKongtiaoControl(68);
-    }
-  },
-
-  setMode(e) {
-    const newMode = e.currentTarget.dataset.mode;
-    //设置模式 制冷20 制热21 自动24
-    this.setData({ mode: newMode })
-    setTimeout(() => {
-      this.setData({ mode: '' })
-    }, 300);
-    if (newMode == 'cool') {
-      this.sendKongtiaoControl(20);
-    } else if (newMode == 'heat') {
-      this.sendKongtiaoControl(21);
-    } else if (newMode == 'auto') {
-      this.sendKongtiaoControl(24);
-    }
-  },
-
-  toggleVerticalSwing() {
-    //上下扫风 开始63 停止65
-    this.setData({ verticalSwing: !this.data.verticalSwing });
-    if (this.data.verticalSwing) {
-      this.sendKongtiaoControl(63);
-    } else {
-      this.sendKongtiaoControl(65);
-    }
-  },
-
-  toggleHorizontalSwing() {
-    //左右扫风 开始64 停止66
-    this.setData({ horizontalSwing: !this.data.horizontalSwing });
-    if (this.data.horizontalSwing) {
-      this.sendKongtiaoControl(64);
-    } else {
-      this.sendKongtiaoControl(66);
-    }
-  },
-
-  adjustFanSpeed(e) {
-    //增大风速69 减小风速70
-    const delta = parseInt(e.currentTarget.dataset.delta);
-    let newSpeed = this.data.fanSpeed + delta;
-    newSpeed = Math.max(1, Math.min(5, newSpeed));
-    console.log('delta:' + delta);
-    console.log('newSpeed:' + newSpeed);
-    this.setData({
-      fanSpeed: newSpeed,
-      fanDelta: delta
-    });
-    if (delta == 1) {
-      this.sendKongtiaoControl(69);
-    } else {
-      this.sendKongtiaoControl(70);
-    }
-  },
-  togglePowerOn() {
-    // 开机 0
-    this.sendKongtiaoControl(0);
-  },
-  togglePowerOff() {
-    // 关机 1
-    this.sendKongtiaoControl(1);
+  onAcAction(e) {
+    this.sendKongtiaoControl(e.detail.cmd);
   },
   sendKongtiaoControl(cmd) {
     let that = this;
@@ -1363,33 +1645,10 @@ Page({
     }
   },
   controlKT(cmd) {
-    let that = this;
-    http.request(
-      "/member/order/controlKT",
-      "1",
-      "post", {
-      "orderKey": that.data.orderKey,
-      "cmd": cmd
-    },
-      app.globalData.userDatatoken.accessToken,
-      "提交中...",
-      function success(info) {
-        if (info.code == 0) {
-          wx.showToast({
-            title: "操作成功",
-            icon: 'none'
-          })
-        } else {
-          wx.showModal({
-            title: "提示",
-            content: info.msg,
-            showCancel: false,
-          })
-        }
-      },
-      function fail(info) {
-      }
-    )
+    acControl.sendAcCommand("/member/order/controlKT", {
+      orderKey: this.data.orderKey,
+      cmd: cmd,
+    });
   },
 
   // 去优惠券页面

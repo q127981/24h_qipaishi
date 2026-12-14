@@ -1,5 +1,6 @@
 const app = getApp();
 var http = require("../../utils/http");
+var acControl = require("../../utils/acControl.js");
 
 Page({
   data: {
@@ -37,13 +38,6 @@ Page({
     scoreEnabled: false, // 新增：评分开关状态，默认关闭
     lightIndex: 0, // 灯光控制 - 当前选中的索引
     kongtiaoShow: false, //空调控制
-    temperature: 26,
-    mode: "",
-    verticalSwing: false,
-    horizontalSwing: false,
-    fanSpeed: "",
-    fanDelta: "",
-    power: false,
     // 新增：视图模式
     viewMode: "normal", // 'normal' | 'singer' | 'class'
     selectedSinger: null,
@@ -90,6 +84,10 @@ Page({
   },
 
   onShow() {
+    // 同步底部自定义 tabBar 选中项
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().refresh()
+    }
     this.getStorage();
     if (this.data.ktvkey) {
       this.getSongList("refresh");
@@ -1175,110 +1173,19 @@ Page({
     this.setData({ kongtiaoShow: true });
     this.closeBokong();
   },
-  hideModal() {
+  // 空调组件回调：关闭弹窗 / 上报控制指令
+  onAcClose() {
     this.setData({ kongtiaoShow: false });
   },
-
-  adjustTemperature(e) {
-    //调节温度 升高温度67 降低温度68
-    const delta = parseInt(e.currentTarget.dataset.delta);
-    if (delta == 1) {
-      this.controlKT(67);
-    } else {
-      this.controlKT(68);
-    }
-  },
-
-  setMode(e) {
-    const newMode = e.currentTarget.dataset.mode;
-    //设置模式 制冷20 制热21 自动24
-    this.setData({ mode: newMode });
-    setTimeout(() => {
-      this.setData({ mode: "" });
-    }, 300);
-    if (newMode == "cool") {
-      this.controlKT(20);
-    } else if (newMode == "heat") {
-      this.controlKT(21);
-    } else if (newMode == "auto") {
-      this.controlKT(24);
-    }
-  },
-
-  toggleVerticalSwing() {
-    //上下扫风 开始63 停止65
-    this.setData({ verticalSwing: !this.data.verticalSwing });
-    if (this.data.verticalSwing) {
-      this.controlKT(63);
-    } else {
-      this.controlKT(65);
-    }
-  },
-
-  toggleHorizontalSwing() {
-    //左右扫风 开始64 停止66
-    this.setData({ horizontalSwing: !this.data.horizontalSwing });
-    if (this.data.horizontalSwing) {
-      this.controlKT(64);
-    } else {
-      this.controlKT(66);
-    }
-  },
-
-  adjustFanSpeed(e) {
-    //增大风速69 减小风速70
-    const delta = parseInt(e.currentTarget.dataset.delta);
-    let newSpeed = this.data.fanSpeed + delta;
-    newSpeed = Math.max(1, Math.min(5, newSpeed));
-    console.log("delta:" + delta);
-    console.log("newSpeed:" + newSpeed);
-    this.setData({
-      fanSpeed: newSpeed,
-      fanDelta: delta,
-    });
-    if (delta == 1) {
-      this.controlKT(69);
-    } else {
-      this.controlKT(70);
-    }
-  },
-  togglePowerOn() {
-    // 开机 0
-    this.controlKT(0);
-  },
-  togglePowerOff() {
-    // 关机 1
-    this.controlKT(1);
+  onAcAction(e) {
+    this.controlKT(e.detail.cmd);
   },
   controlKT(cmd) {
-    let that = this;
-    http.request(
-      "/member/ktv/controlKT",
-      "1",
-      "post",
-      {
-        roomId: that.data.roomId,
-        key: that.data.ktvkey,
-        type: cmd,
-      },
-      app.globalData.userDatatoken.accessToken,
-      "提交中...",
-      function success(info) {
-        if (info.code == 0) {
-          wx.showToast({
-            title: "操作成功",
-            icon: "none",
-          });
-        } else {
-          wx.showModal({
-            title: "提示",
-            content: info.msg,
-            showCancel: false,
-          });
-        }
-      },
-      function fail(info) {}
-    );
+    acControl.sendAcCommand("/member/ktv/controlKT", {
+      roomId: this.data.roomId,
+      key: this.data.ktvkey,
+      type: cmd,
+    });
   },
   // 显示歌手详情
   showSingerDetail(e) {

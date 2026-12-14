@@ -44,6 +44,13 @@
       <input name="dyId" class="input lt" placeholder="抖音团购商品id" required type="number" value="{{item.dyId}}" />
     </view>
     <view class="tip">在抖音来客APP，商品管理=>更多=>复制ID</view>
+    <view class="form-item">
+      <view class="label-container">
+        <text class="label">平台团购商品id</text>
+      </view>
+      <input name="plId" class="input lt" placeholder="平台团购商品id" value="{{item.plId}}" />
+    </view>
+    <view class="tip">在平台团购后台，商品管理=>复制商品ID</view>
     <!-- <view class="form-item">
       <view class="label-container">
         <text class="label">快手团购商品id</text>

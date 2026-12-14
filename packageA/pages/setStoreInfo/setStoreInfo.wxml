@@ -62,10 +62,10 @@
       <view class="tip">有订单时门随时可打开，密码锁还需要在设备列表去设置</view>
     </van-cell-group>
      <van-cell-group>
-      <van-cell center title="保洁员任意开门">
+      <van-cell center title="保洁任意开门">
         <switch checked="{{ clearOpenDoor }}" data-tag="clearOpenDoor" bindchange="onChangeSwitch"/>
       </van-cell>
-      <view class="tip">允许保洁员随时开电关电，即使房间无打扫任务</view>
+      <view class="tip">允许保洁随时开电关电，即使房间无打扫任务</view>
     </van-cell-group>
     <van-cell-group>
       <van-field model:value="{{ orderWebhook }}" autosize type="textarea" maxlength="200" placeholder="请输入" border="{{ false }}" label="企业微信webhook" />

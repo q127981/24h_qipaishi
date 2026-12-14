@@ -15,8 +15,8 @@
   <view class="warn">
     <view class="warn-icon">!</view>
     <view class="warn-text">
-      <text class="warn-title">添加套餐后无法下架</text>
-      <text class="warn-sub">下架需联系美团销售操作</text>
+      <text class="warn-title">添加套餐后不要改动房间类型、新增或者删除房间</text>
+      <text class="warn-sub">会导致预订功能出现异常，需要重新同步房间、重新上架套餐</text>
     </view>
   </view>
 
@@ -32,9 +32,14 @@
           </view>
           <text class="pkg-id-num">美团团购ID {{pkg.dealGroupId}}</text>
         </view>
-        <view class="pkg-edit" data-id="{{pkg.id}}" data-index="{{index}}" bindtap="openEditDialog">
-          <text>编辑</text>
-          <van-icon name="arrow" size="22rpx" />
+        <view class="pkg-actions">
+          <view class="pkg-del" data-id="{{pkg.id}}" data-index="{{index}}" catchtap="onDelete">
+            <text>删除</text>
+          </view>
+          <view class="pkg-edit" data-id="{{pkg.id}}" data-index="{{index}}" bindtap="openEditDialog">
+            <text>编辑</text>
+            <van-icon name="arrow" size="22rpx" />
+          </view>
         </view>
       </view>
 

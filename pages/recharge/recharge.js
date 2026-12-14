@@ -1,5 +1,6 @@
 // pages/recharge/recharge.js
 var http = require('../../utils/http');
+var embeddedPay = require('../../utils/embeddedPay');
 var util1 = require('../../utils/util.js');
 const app = getApp()
 Page({
@@ -52,6 +53,10 @@ Page({
    */
   onShow() {
     console.log('onShow');
+    // 同步底部自定义 tabBar 选中项
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().refresh()
+    }
     var that = this;
     const storeId = wx.getStorageSync('global_store_id') || '';
     that.setData({
@@ -71,6 +76,13 @@ Page({
     // that.getListData();
     // that.getDiscount();
     // that.getStoreBalance();
+    //从半屏收银台返回时，充值到账由支付回调异步处理，延迟补刷余额
+    var payBack = embeddedPay.onPageShow();
+    if (payBack) {
+      embeddedPay.refreshAfterPay(function () {
+        that.getStoreBalance();
+      }, 2, 2500);
+    }
   },
 
   /**
@@ -360,6 +372,7 @@ Page({
           title: '请选择充值金额',
           icon: 'none'
         })
+        return
       }
       wx.showModal({
         title: '提示',
@@ -381,22 +394,8 @@ Page({
                 console.info('返回111===');
                 console.info(info);
                 if (info.code == 0) {
-                  if(info.data.prePayTn){
-                    wx.openEmbeddedMiniProgram({
-                      appId: info.data.appId,
-                      envVersion: 'release',
-                      path: info.data.prePayTn,
-                      success:(res)=>{
-                        console.log(res)
-                      },
-                      fail:(err)=>{
-                        wx.showToast({
-                          title: err,
-                          icon: 'none'
-                        })
-                      }
-                    })
-                  }else{
+                  //半屏收银台支付；无prePayTn时回退原生微信支付（payMent，原生逻辑不变）
+                  if (!embeddedPay.launchPay(info)) {
                     that.payMent(info);
                   }
                 } else {

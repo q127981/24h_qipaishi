@@ -17,17 +17,17 @@
   <!-- 当前对局卡片 -->
   <view class="section-card">
     <view class="section-header">
-      <text class="section-title-text">当前对局</text>
+      <text class="section-title-text">当前进行中的计分对局</text>
     </view>
     <view class="card-body">
       <view class="current-game" wx:if="{{myCurrentGame}}" bindtap="goCurrentGame">
         <view class="cg-hero-row">
           <view class="cg-hero-left">
-            <text class="cg-id">ID {{myCurrentGame.keyNo}}</text>
+            <!-- <text class="cg-id">ID {{myCurrentGame.keyNo}}</text> -->
             <view class="cg-meta">
               <text class="cg-mode-tag mode-multi" wx:if="{{myCurrentGame.mode == 0}}">多人计分</text>
               <text class="cg-mode-tag mode-owner" wx:if="{{myCurrentGame.mode == 1}}">房主计分</text>
-              <text class="cg-mode-tag cg-mode-mult" wx:if="{{myCurrentGame.multiple > 1}}">{{myCurrentGame.multiple}}倍</text>
+              <text class="cg-mode-tag cg-mode-mult" wx:if="{{myCurrentGame.multiple >= 1}}">{{myCurrentGame.multiple}}倍</text>
 
             </view>
           </view>
@@ -119,6 +119,42 @@
     </view>
   </view>
   <text class="form-desc">{{modeDesc}}</text>
+
+  <!-- 关联订单（下拉选择当前用户订单）：暂时隐藏 -->
+  <block wx:if="{{false}}">
+  <view class="form-row">
+    <text class="form-label">关联订单</text>
+    <view class="order-select {{orderDropdownShow ? 'open' : ''}}" bindtap="toggleOrderDropdown">
+      <block wx:if="{{selectedOrderNo}}">
+        <view class="order-select-main">
+          <text class="order-select-no">{{selectedOrderNo}}</text>
+          <text class="order-select-info">{{selectedOrderInfo}}</text>
+        </view>
+      </block>
+      <text wx:else class="order-select-placeholder">请选择订单（可选）</text>
+      <view class="order-clear" wx:if="{{selectedOrderNo}}" catchtap="clearOrderSelect">清除</view>
+      <view class="order-arrow {{orderDropdownShow ? 'rotate' : ''}}">
+        <van-icon name="arrow-down" color="#999" />
+      </view>
+    </view>
+  </view>
+  <text class="form-desc">关联订单后，可以联动触发房间内智能BOX计分提醒</text>
+  <view class="order-dropdown" wx:if="{{orderDropdownShow}}">
+    <view class="order-dropdown-tip" wx:if="{{orderLoading}}">订单加载中...</view>
+    <block wx:else>
+      <view class="order-dropdown-item {{selectedOrderNo == item.orderNo ? 'active' : ''}} {{item.status == 0 || item.status == 1 ? '' : 'disabled'}}"
+            wx:for="{{orderOptions}}" wx:key="orderNo"
+            bindtap="onOrderSelect" data-no="{{item.orderNo}}" data-info="{{item.infoText}}" data-status="{{item.status}}">
+        <view class="order-item-top">
+          <text class="order-item-no">{{item.orderNo}}</text>
+          <text class="order-item-status status-{{item.status}}">{{item.statusText}}</text>
+        </view>
+        <text class="order-item-info">{{item.infoText}}</text>
+      </view>
+      <view class="order-dropdown-tip" wx:if="{{orderOptions.length == 0}}">暂无可关联的订单</view>
+    </block>
+  </view>
+  </block>
 
   <!-- 茶水费开关（开启表示允许在房间详情手动增减茶水费） -->
   <view class="form-row">

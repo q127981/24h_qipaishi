@@ -26,6 +26,7 @@
         <view class="line2">
           <view wx:if="{{item.mtId}}">美团ID: {{item.mtId}}</view>
           <view wx:if="{{item.dyId}}">抖音ID: {{item.dyId}}</view>
+          <view wx:if="{{item.plId}}">平台团购ID: {{item.plId}}</view>
         </view>
         <!-- <view>
           <view>套餐时长：{{item.hours}}小时</view>

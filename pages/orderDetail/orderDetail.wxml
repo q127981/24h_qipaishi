@@ -74,14 +74,12 @@
         <text>{{OrderInfodata.createTime}}</text>
       </view>
     </view>
-    <block wx:if="{{OrderInfodata.status==0||OrderInfodata.status==1}}">
-      <view class="status-tag" catch:tap="showOrderQr" data-no="{{OrderInfodata.orderNo}}">
-        <iconfont name="erweima1" size="60"></iconfont>
-      </view>
-    </block>
+    <view class="status-tag" catch:tap="showWifi">
+      <image src="../static/icon/wifi.png" />
+    </view>
   </view>
   <view class="order-container">
-    <view class="wifi-container">
+    <!-- <view class="wifi-container">
       <view class="left">
         <image src="../static/icon/wifi.png" />
         <view class="desc">
@@ -90,49 +88,61 @@
         </view>
       </view>
       <view class="wifi-btn" bind:tap="showWifi">一键连接</view>
-    </view>
+    </view> -->
     <view class="doors">
       <view class="door m-b-20" bind:tap="damenbindchange" wx:if="{{OrderInfodata.status === 0 || OrderInfodata.status === 1}}">
         <view class="action">
-          <iconfont name="open-door" size="22" color="#5AAB6E"></iconfont>
+          <iconfont name="open-door" size="20" color="#5AAB6E"></iconfont>
           <view class="text">门店大门</view>
         </view>
       </view>
       <view class="door m-b-20 start" bind:tap="roomOpen" wx:if="{{OrderInfodata.status === 0 || OrderInfodata.status === 1}}">
         <view class="action">
-          <iconfont name="shandian" size="22" color="#FFF"></iconfont>
+          <iconfont name="shandian" size="20" color="#FFF"></iconfont>
           <view class="text" wx:if="{{OrderInfodata.roomClass == 1}}">通电开台</view>
           <view class="text" wx:else="">通电开门</view>
         </view>
       </view>
-      <view class="door m-b-20" bind:tap="showModal" wx:if="{{OrderInfodata.status === 0 || OrderInfodata.status === 1}}">
+      <view class="door m-b-20" bind:tap="showModal" wx:if="{{(OrderInfodata.status === 0 || OrderInfodata.status === 1) && OrderInfodata.kongtiaoCount > 0}}">
         <view class="action">
-          <iconfont name="kongtiao" size="22" color="#5AAB6E"></iconfont>
+          <iconfont name="kongtiao" size="20" color="#5AAB6E"></iconfont>
           <view class="text">空调控制</view>
+        </view>
+      </view>
+      <view class="door m-b-20" bind:tap="goAdjustGate" wx:if="{{OrderInfodata.adjustGateBtn == 1}}">
+        <view class="action">
+          <iconfont name="majiangfa" size="20" color="#5AAB6E"></iconfont>
+          <view class="text">麻将机调档位</view>
+        </view>
+      </view>
+      <view class="door m-b-20" bind:tap="goBluetoothMusic" wx:if="{{OrderInfodata.bluetoothBtn == 1}}">
+        <view class="action">
+          <iconfont name="yinle" size="20" color="#5AAB6E"></iconfont>
+          <view class="text">蓝牙放歌</view>
         </view>
       </view>
       <view class="door m-b-20" bind:tap="goChangeDoor" wx:if="{{OrderInfodata.status === 0}}">
         <view class="action">
-          <iconfont name="24gl-swapHorizontal3" size="22" color="#5AAB6E"></iconfont>
+          <iconfont name="24gl-swapHorizontal3" size="20" color="#5AAB6E"></iconfont>
           <view class="text" wx:if="{{OrderInfodata.roomClass == 1}}">更换球桌</view>
           <view class="text" wx:else="">更换房间</view>
         </view>
       </view>
       <button hover-class="button-click" class="door share" open-type="share" wx:if="{{OrderInfodata.status === 0 || OrderInfodata.status === 1}}">
         <view class="action">
-          <iconfont name="fenxiang" size="22" color="#5AAB6E"></iconfont>
+          <iconfont name="fenxiang" size="20" color="#5AAB6E"></iconfont>
           <view class="text">分享订单</view>
         </view>
       </button>
       <view class="door m-b-20" wx:if="{{OrderInfodata.status === 0 || OrderInfodata.status === 1 || OrderInfodata.status === 2 || OrderInfodata.status === 3}}">
         <view class="action" bind:tap="onClickShow" data-index="1">
-          <iconfont name="changjianwentixiangguanwenti" size="22" color="#5AAB6E"></iconfont>
+          <iconfont name="changjianwentixiangguanwenti" size="20" color="#5AAB6E"></iconfont>
           <view class="text">联系客服</view>
         </view>
       </view>
       <view class="door" bind:tap="renewClick" wx:if="{{OrderInfodata.status === 0 ||OrderInfodata.status === 1}}">
         <view class="action">
-          <iconfont name="yue" size="22" color="#5AAB6E"></iconfont>
+          <iconfont name="yue" size="20" color="#5AAB6E"></iconfont>
           <view class="text">订单续费</view>
         </view>
       </view>
@@ -145,6 +155,7 @@
       </view>
     </view>
   </view>
+
   <view class="control-title">
     消费须知
   </view>
@@ -294,70 +305,68 @@
   </view>
 </van-overlay>
 
-<view class="ac-control">
-  <view class="ac-control__modal {{kongtiaoShow ? 'ac-control__modal--show' : ''}}" bindtap="hideModal">
-    <view class="ac-control__modal-content" catchtap="stopPropagation">
-      <view class="ac-control__modal-header">
-        <text class="ac-control__modal-title">空调控制</text>
-        <text class="ac-control__modal-close" bindtap="hideModal">×</text>
-      </view>
-      <view class="ac-control__modal-body">
-        <view class="ac-control__temperature-control">
-          <button class="ac-control__control-button" bindtap="adjustTemperature" data-delta="-1">-</button>
-          <view class="ac-control__temperature-display">
-            <text class="ac-control__temperature-text">温度</text>
-          </view>
-          <button class="ac-control__control-button" bindtap="adjustTemperature" data-delta="1">+</button>
-        </view>
-        <view class="ac-control__fan-control">
-          <button class="ac-control__control-button" bindtap="adjustFanSpeed" data-delta="-1">-</button>
-          <view class="ac-control__fan-display">
-            <text class="text">风量</text>
-            <view class="ac-control__fan-level">
-              <view wx:for="{{5}}" wx:key="index" class="ac-control__fan-dot {{fanSpeed >= index + 1 ? 'ac-control__fan-dot--active' : ''}}"></view>
-            </view>
-          </view>
-          <button class="ac-control__control-button" bindtap="adjustFanSpeed" data-delta="1">+</button>
-        </view>
+<!-- 空调控制弹窗（组件 components/acControl，操作经 onAcAction 走 /member/order/controlKT） -->
+<ac-control show="{{kongtiaoShow}}" bind:action="onAcAction" bind:close="onAcClose" />
 
+<!-- 蓝牙放歌引导弹窗 -->
+<van-popup show="{{btGuideShow}}" position="bottom" round custom-style="overflow: hidden;" bind:close="closeBtGuide">
+  <view class="bt-guide">
+    <view class="bt-guide-header">
+      <view class="bt-guide-title">蓝牙放歌</view>
+      <view class="bt-guide-sub">按下面两步操作，即可用手机播放音乐</view>
+      <view class="bt-guide-close" bindtap="closeBtGuide">×</view>
+    </view>
 
-        <view class="ac-control__mode-grid">
-          <view class="ac-control__mode-button {{mode === 'cool' ? 'ac-control__mode-button--active' : ''}} " bindtap="setMode" data-mode="cool">
-            <text class="ac-control__mode-icon">❄️</text>
-            <text>制冷</text>
-          </view>
-          <view class="ac-control__mode-button {{mode === 'heat' ? 'ac-control__mode-button--active' : ''}}" bindtap="setMode" data-mode="heat">
-            <text class="ac-control__mode-icon">🔆</text>
-            <text>制热</text>
-          </view>
-          <view class="ac-control__mode-button {{mode === 'auto' ? 'ac-control__mode-button--active' : ''}}" bindtap="setMode" data-mode="auto">
-            <text class="ac-control__mode-icon">🔄</text>
-            <text>自动</text>
-          </view>
-        </view>
-
-        <view class="ac-control__swing-row">
-          <view class="ac-control__swing-button {{verticalSwing ? 'ac-control__swing-button--active' : ''}} " bindtap="toggleVerticalSwing">
-            <text class="ac-control__mode-icon">↕️</text>
-            <text>上下扫风</text>
-          </view>
-          <view class="ac-control__swing-button {{horizontalSwing ? 'ac-control__swing-button--active' : ''}} " bindtap="toggleHorizontalSwing">
-            <text class="ac-control__mode-icon">↔️</text>
-            <text>左右扫风</text>
-          </view>
-        </view>
-        <view class="btn">
-          <button class="ac-control__power-button ac-control__power-button--on" bindtap="togglePowerOn">
-            开机
-          </button>
-          <button class="ac-control__power-button ac-control__power-button--off" bindtap="togglePowerOff">
-            关机
-          </button>
+    <view class="bt-step">
+      <view class="bt-step-index">1</view>
+      <view class="bt-step-content">
+        <view class="bt-step-title">请打开手机蓝牙，搜索并连接下面名称的设备</view>
+        <view class="bt-step-name">
+          <view class="icon-bt"></view>
+          <text>{{btGuide.a2dpName}}</text>
         </view>
       </view>
     </view>
+
+    <view class="bt-step">
+      <view class="bt-step-index">2</view>
+      <view class="bt-step-content">
+        <view class="bt-step-title">回到小程序，30 秒内点击下方「连接认证」</view>
+        <view class="bt-step-desc">认证成功后才可以播放音乐及调节音效；若中途断开，再点一次「连接认证」即可重新认证。</view>
+      </view>
+    </view>
+
+    <!-- 已认证才显示EQ调音面板 -->
+    <view class="bt-eq" wx:if="{{btAuthed}}">
+      <view class="bt-eq-title">调音（EQ）   -  调音可能会导致歌曲暂停播放</view>
+      <view class="bt-eq-tabs">
+        <view class="bt-eq-tab {{btEqIndex===index?'active':''}}" wx:for="{{btEqOptions}}" wx:key="*this" data-index="{{index}}"
+          bindtap="btEq" hover-class="bt-eq-tab-pressed">{{item}}</view>
+      </view>
+    </view>
+
+    <view class="bt-status {{btConnecting ? 'bt-status-loading' : ''}}" wx:if="{{btGuideState}}">{{btGuideState}}</view>
+
+    <view class="bt-connect-btn {{btConnecting ? 'bt-connect-btn-disabled' : ''}}" bindtap="btConnectAuth"
+      hover-class="bt-connect-btn-pressed" hover-stay-time="120">
+      {{btConnecting ? '处理中...' : '连接认证'}}
+    </view>
+
+    <!-- 未连接时的自定义提示框（不使用模态框，便于同时查看信息） -->
+    <view class="bt-tip-mask" wx:if="{{btTipShow}}" catchtap="closeBtTip">
+      <view class="bt-tip-card" catchtap="noop">
+        <view class="bt-tip-title">请先在系统设置里连接</view>
+        <view class="bt-tip-body">
+          <view class="bt-tip-line">1. 打开手机「设置  -  蓝牙」</view>
+          <view class="bt-tip-line">2. 在列表里连接 <text class="bt-tip-name">【{{btGuide.a2dpName}}】</text></view>
+          <view class="bt-tip-line">3. 回到小程序，点「连接认证」</view>
+          <view class="bt-tip-warn">若提示“无法再与设备连接”，请在该列表里点【忽略此设备】，再重新搜索连接这个此蓝牙设备。</view>
+        </view>
+        <view class="bt-tip-btn" bindtap="closeBtTip" hover-class="bt-tip-btn-pressed">知道了</view>
+      </view>
+    </view>
   </view>
-</view>
+</van-popup>
 
 
 <van-popup show="{{ renewShow }}" position="bottom" custom-style="height: 82%; border-radius: 17rpx 17rpx 0rpx 0rpx;background: linear-gradient( 180deg, #C9FFD7 0%, #FFFFFF 20%, #FFFFFF 100%);" bind:close="renewCancel">
@@ -480,14 +489,14 @@
       </view>
       <radio-group class="line" style="margin-bottom: 20rpx;" bindchange="radioChange">
         <label class="pay" wx:for="{{payTypes}}" wx:key="value">
-          <view class="left" data-index="1" wx:if="{{item.value == 1}}">
+          <view class="left" data-index="1" wx:if="{{item.value == 1}}" data-type="1" bind:tap="onPayTypeTap">
             <view class="item">
               <image src="../static/icon/wepay.png" />
               <text>微信</text>
             </view>
-            <view class="selector {{payType == 1 && item.checked ? 'active':''}}"></view>
+            <view class="selector {{payType == 1 ? 'active':''}}"></view>
           </view>
-          <view class="right-item" data-index="2" wx:if="{{item.value == 2}}">
+          <view class="right-item" data-index="2" wx:if="{{item.value == 2}}" data-type="2" bind:tap="onPayTypeTap">
             <iconfont name="yue" size="26"></iconfont>
             <view class="desc">
               <view>
@@ -499,7 +508,7 @@
                 {{giftBalance}}
               </view>
             </view>
-            <view class="selector {{payType == 2 && item.checked ? 'active':''}}"></view>
+            <view class="selector {{payType == 2 ? 'active':''}}"></view>
           </view>
           <radio style="opacity: 0;" value="{{item.value}}" checked="{{item.checked}}" />
         </label>
@@ -514,13 +523,13 @@
 
 <van-dialog use-slot title="WiFi信息" class="wifiDialog" show="{{ wifiShow }}">
   <view class="dialog">
-    <view class="item">
-      <label>WiFi名称: </label>
-      <text>{{OrderInfodata.wifiInfo}}</text>
+    <view class="wifi-card">
+      <text class="wifi-label">WiFi名称</text>
+      <text class="wifi-value name">{{OrderInfodata.wifiInfo}}</text>
     </view>
-    <view class="item">
-      <label>Wifi密码: </label>
-      <text>{{OrderInfodata.wifiPwd}}</text>
+    <view class="wifi-card">
+      <text class="wifi-label">WiFi密码</text>
+      <text class="wifi-value pwd">{{OrderInfodata.wifiPwd}}</text>
     </view>
     <view class="btn">
       <button class="copy" bind:tap="copyWifi" data-ssid="{{OrderInfodata.wifiInfo}}" data-pwd="{{OrderInfodata.wifiPwd}}">
@@ -531,7 +540,7 @@
       </button>
     </view>
     <view class="info">
-      部分机型不支持一键连接,请复制密码自行连接
+      部分机型不支持一键连接，请复制密码自行连接
     </view>
   </view>
 </van-dialog>

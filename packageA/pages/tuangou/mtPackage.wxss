@@ -153,6 +153,20 @@
   font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
 }
 
+.pkg-actions {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.pkg-del {
+  font-size: 24rpx;
+  color: #FF3B30;
+  font-weight: 500;
+}
+
+.pkg-del:active { opacity: 0.5; }
+
 .pkg-edit {
   display: flex;
   align-items: center;

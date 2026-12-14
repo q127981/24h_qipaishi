@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "房间控制",
-  "usingComponents": {}
+  "usingComponents": {
+    "ac-control": "../../../components/acControl/index"
+  }
 }

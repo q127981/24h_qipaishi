@@ -1226,3 +1226,203 @@ page {
 .lists .item .timeIndexPrice .index .price {
   color: #fd4a33;
 }
+
+/* 订单快捷操作弹窗：紧凑信息区与右侧直达按钮。 */
+.orderPicker {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16rpx 28rpx 20rpx;
+  background: linear-gradient(180deg, #EAF5EE 0, #F7FAF8 220rpx, #FFFFFF 100%);
+}
+
+.orderPicker-handle {
+  width: 56rpx;
+  height: 6rpx;
+  margin: 0 auto 18rpx;
+  border-radius: 6rpx;
+  background: #C7DDCE;
+}
+
+.orderPicker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.orderPicker-title {
+  font-size: 36rpx;
+  line-height: 50rpx;
+  font-weight: 700;
+  color: #203E2B;
+}
+
+.orderPicker-count {
+  padding: 4rpx 16rpx;
+  border-radius: 24rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #3E7950;
+  background: #DDEEE2;
+}
+
+.orderPicker-subtitle {
+  margin: 4rpx 0 20rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #6E8174;
+}
+
+.orderPicker-list {
+  max-height: 60vh;
+}
+
+.orderPicker-card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 204rpx;
+  margin-bottom: 16rpx;
+  padding: 16rpx 20rpx;
+  border: 1rpx solid #DCE9E0;
+  border-radius: 20rpx;
+  background: #FFFFFF;
+  box-shadow: 0 4rpx 12rpx rgba(47, 97, 63, 0.04);
+}
+
+.orderPicker-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.orderPicker-store-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 30rpx;
+  line-height: 38rpx;
+  font-weight: 600;
+  color: #364A3D;
+}
+
+.orderPicker-room-row {
+  display: flex;
+  align-items: center;
+  margin: 4rpx 0 6rpx;
+}
+
+.orderPicker-room-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 36rpx;
+  line-height: 46rpx;
+  font-weight: 700;
+  color: #277443;
+}
+
+.orderPicker-status {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  line-height: 30rpx;
+  font-weight: 500;
+  color: #9A621B;
+  background: #FFF0D9;
+}
+
+.orderPicker-status-active {
+  color: #287745;
+  background: #E5F3E9;
+}
+
+.orderPicker-time {
+  white-space: nowrap;
+  font-size: 28rpx;
+  line-height: 36rpx;
+  font-weight: 500;
+  color: #354E3E;
+}
+
+.orderPicker-time-label {
+  margin-right: 12rpx;
+  font-size: 24rpx;
+  font-weight: 400;
+  color: #718378;
+}
+
+.orderPicker-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 156rpx;
+  margin-left: 20rpx;
+  padding-left: 20rpx;
+  border-left: 1rpx solid #E7EFE9;
+}
+
+.orderPicker-action {
+  box-sizing: border-box;
+  width: 100%;
+  height: 68rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  line-height: 66rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.orderPicker-action + .orderPicker-action {
+  margin-top: 12rpx;
+}
+
+.orderPicker-action-outline {
+  border: 1rpx solid #B7D7C1;
+  color: #347D4B;
+  background: #F1F8F3;
+}
+
+.orderPicker-action-primary {
+  border: 1rpx solid transparent;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #5AAE73, #398957);
+  box-shadow: 0 4rpx 10rpx rgba(57, 137, 87, 0.16);
+}
+
+.orderPicker-action::after,
+.orderPicker-cancel::after {
+  border: none;
+}
+
+.orderPicker-action-hover {
+  opacity: 0.75;
+}
+
+.orderPicker-cancel {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8rpx 0 0;
+  padding: 0;
+  border: 1rpx solid #DFE9E2;
+  border-radius: 18rpx;
+  font-size: 28rpx;
+  line-height: 72rpx;
+  font-weight: 500;
+  color: #526358;
+  background: #F5F8F6;
+}
+
+.orderPicker-cancel-hover {
+  background: #EAF2ED;
+}
+
+/* 自定义 tabBar 占位 */
+.tabbar-placeholder {
+  height: 140rpx;
+}

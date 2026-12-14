@@ -128,6 +128,11 @@ page {
   color: #8b6914;
 }
 
+.item-platform.platform {
+  background: #e8f4ff;
+  color: #1684fc;
+}
+
 /* 第二行：券码 + 金额 + 状态 */
 .row-detail {
   display: flex;

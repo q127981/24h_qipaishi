@@ -1,6 +1,7 @@
 // packageA/pages/tuangou/tuangou.js
 const app = getApp()
 var http = require('../../../utils/http');
+var embeddedPay = require('../../../utils/embeddedPay');
 Page({
 
   data: {
@@ -13,7 +14,6 @@ Page({
     isCountZero: false,
     mainColor: app.globalData.mainColor || '#5AAB6E',
     isIpx: app.globalData.isIpx ? true : false,
-    openPayFromTuangou: false,
 
     // 配置弹窗
     configDialogVisible: false,
@@ -368,22 +368,8 @@ Page({
         wx.hideLoading()
         if (info.code == 0) {
           var payData = info.data
-          // 优先使用半屏小程序拉起支付
-          if (payData && payData.prePayTn) {
-            that.setData({ openPayFromTuangou: true })
-            wx.openEmbeddedMiniProgram({
-              appId: payData.appId,
-              envVersion: 'release',
-              path: payData.prePayTn,
-              success: function(res) {
-                // 用户成功拉起半屏小程序
-              },
-              fail: function(err) {
-                that.setData({ openPayFromTuangou: false })
-                wx.showToast({ title: '支付取消', icon: 'none' })
-              },
-            })
-          } else {
+          // 优先使用半屏小程序拉起支付；无prePayTn时视为无需支付，直接开通成功
+          if (!embeddedPay.launchPay(payData)) {
             wx.showToast({ title: '开通成功', icon: 'success' })
             setTimeout(function() { that.getInfoByStore() }, 1500)
           }
@@ -399,10 +385,12 @@ Page({
 
   onShow() {
     var that = this
-    // 从半屏支付页面返回时，刷新团购信息
-    if (that.data.openPayFromTuangou) {
-      that.setData({ openPayFromTuangou: false })
-      that.getInfoByStore()
+    // 从半屏收银台返回时，刷新团购开通状态（支付回调异步处理，延迟补刷）
+    var payBack = embeddedPay.onPageShow();
+    if (payBack) {
+      embeddedPay.refreshAfterPay(function () {
+        that.getInfoByStore()
+      }, 2, 2500)
     }
   },
 

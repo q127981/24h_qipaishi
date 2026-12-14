@@ -69,7 +69,7 @@ page {
 .room-meta-tag {
   padding: 3rpx 10rpx;
   border-radius: 14rpx;
-  font-size: 24rpx;
+  font-size: 28rpx;
   font-weight: 600;
   color: #5aab6e;
   background: rgba(90, 171, 110, 0.1);
@@ -889,7 +889,7 @@ page {
 
 .batch-tip {
   display: block;
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: #8e8e93;
   margin-top: 6rpx;
   text-align: center;
@@ -1018,4 +1018,117 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ==================== 关联订单 ==================== */
+.order-unbind-btn {
+  padding: 10rpx 30rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #eb4b3d;
+  background: rgba(235, 75, 61, 0.07);
+  border: 1rpx solid rgba(235, 75, 61, 0.28);
+}
+
+.order-no-tag {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #3e8a52;
+  background: rgba(90, 171, 110, 0.1);
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  line-height: 1.4;
+}
+
+.order-no-tag.bound {
+  color: #3e8a52;
+}
+
+.order-bind-btn {
+  padding: 10rpx 30rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #ffffff;
+  background: linear-gradient(135deg, #5aab6e 0%, #4c9a60 100%);
+  box-shadow: 0 6rpx 16rpx rgba(90, 171, 110, 0.35);
+}
+
+.order-card-desc {
+  display: flex;
+  align-items: center;
+  margin: 0 28rpx 24rpx;
+  padding: 14rpx 20rpx;
+  background: linear-gradient(135deg, rgba(90, 171, 110, 0.09) 0%, rgba(90, 171, 110, 0.04) 100%);
+  border-radius: 12rpx;
+}
+
+.order-card-desc-text {
+  flex: 1;
+  min-width: 0;
+  margin-left: 12rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #4c9a60;
+  line-height: 1.5;
+}
+
+.order-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.order-item-no {
+  font-size: 28rpx;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+
+.order-item-status {
+  margin-left: 12rpx;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+
+.order-item-status.status-0 { color: #ff976a; }
+.order-item-status.status-1 { color: #5AAB6E; }
+.order-item-status.status-2 { color: #999; }
+.order-item-status.status-3 { color: #c8c9cc; }
+
+.order-item-info {
+  font-size: 26rpx;
+  color: #0044fd;
+  margin-top: 4rpx;
+}
+
+/* 关联订单选择弹窗 */
+.order-picker-scroll {
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+
+.order-picker-item {
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  background: #fff;
+  border: 1rpx solid #e5e5ea;
+  border-radius: 16rpx;
+}
+
+.order-picker-item:last-child {
+  margin-bottom: 0;
+}
+
+.order-picker-item.disabled {
+  opacity: 0.45;
+}
+
+.order-picker-loading,
+.order-picker-empty {
+  padding: 60rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: #999;
 }

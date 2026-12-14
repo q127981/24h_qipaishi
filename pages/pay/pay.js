@@ -1,6 +1,7 @@
 // packageA/pages/addLock/addLock.js
 const app = getApp()
 var http = require('../../utils/http');
+var embeddedPay = require('../../utils/embeddedPay');
 Page({
 
   /**
@@ -22,7 +23,6 @@ Page({
     mark: '', // 订单备注
     productNum: 0, // 商品数量'
     orderNo: '',
-    showYeepay: false,
   },
 
   /**
@@ -58,11 +58,9 @@ Page({
    */
   onShow() {
     let that = this
-    if (that.data.showYeepay && that.data.orderNo) {
-      // 清除跳转标记
-      that.setData({
-        showYeepay: false,
-      });
+    //从半屏收银台返回（订单已创建，无论是否支付成功，都可到商品订单列表查看或再次支付）
+    var payBack = embeddedPay.onPageShow();
+    if (payBack) {
       wx.navigateTo({
         url: '../productOrder/productOrder',
       })
@@ -155,25 +153,8 @@ Page({
             that.setData({
               orderNo: info.data.orderNo
             })
-            // 直接微信支付
-            if(info.data.prePayTn){
-              wx.openEmbeddedMiniProgram({
-                appId: info.data.appId,
-                envVersion: 'release',
-                path: info.data.prePayTn,
-                success:(res)=>{
-                  that.setData({
-                    showYeepay: true,
-                  });
-                },
-                fail:(err)=>{
-                  wx.showToast({
-                    title: err,
-                    icon: 'none'
-                  })
-                }
-              })
-            }else{
+            // 直接微信支付：半屏收银台；无prePayTn时回退原生微信支付（payMent，原生逻辑不变）
+            if (!embeddedPay.launchPay(info, info.data.orderNo)) {
               that.payMent(info);
             }
           }else{

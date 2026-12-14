@@ -1,4 +1,5 @@
 {
+  "lazyCodeLoading": "requiredComponents",
   "pages": [
     "pages/doorList/doorList",
     "pages/index/index",
@@ -38,6 +39,8 @@
       "pages": [
         "pages/admin/admin",
         "pages/doorManage/doorManage",
+        "pages/ktvSetting/ktvSetting",
+        "pages/tiaodang/tiaodang",
         "pages/noticeManage/noticeManage",
         "pages/doorPosition/doorPosition",
         "pages/vipBlacklist/vipBlacklist",
@@ -123,7 +126,7 @@
   },
   "plugins": {
     "myPlugin": {
-      "version": "3.3.0",
+      "version": "3.3.1",
       "provider": "wx43d5971c94455481"
     },
     "WechatSI": {
@@ -132,6 +135,7 @@
     }
   },
   "tabBar": {
+    "custom": true,
     "selectedColor": "#5AAB6E",
     "color": "#BCBCBC",
     "borderStyle": "white",

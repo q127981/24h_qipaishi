@@ -10,6 +10,8 @@ App({
     tenantId: "150",
     //小程序名称
     appName: "闪订-智慧门店",
+    //是否在底部 tabBar 显示「手机点歌」入口  true=开启  false=关闭
+    showKtvTab: false,
 
 
     //下面的不要改

@@ -226,6 +226,53 @@ Page({
   },
 
   // ============================================
+  // 删除套餐（仅删除小程序数据，不下架美团预订）
+  // ============================================
+  onDelete(e) {
+    var that = this;
+    var idx = e.currentTarget.dataset.index;
+    var pkg = that.data.list[idx];
+    if (!pkg || !pkg.id) return;
+    wx.showModal({
+      title: '确认删除套餐',
+      content: '删除套餐并不会下架美团预订，只是删除小程序的数据，美团套餐需要手动下架。您是否确认删除？',
+      confirmText: '确认删除',
+      confirmColor: '#FF3B30',
+      success: function(res) {
+        if (!res.confirm) return;
+        that.doDelete(pkg.id);
+      }
+    });
+  },
+
+  doDelete(id) {
+    var that = this;
+    if (that._deleting) return;
+    that._deleting = true;
+    http.request(
+      '/member/tuangou/deleteYudingPkg',
+      '1',
+      'post',
+      { storeId: that.data.storeId, id: id },
+      app.globalData.userDatatoken.accessToken,
+      '删除中...',
+      function success(info) {
+        that._deleting = false;
+        if (info.code == 0) {
+          wx.showToast({ title: '删除成功', icon: 'success' });
+          that.refreshList();
+        } else {
+          wx.showModal({ content: info.msg || '删除失败', showCancel: false });
+        }
+      },
+      function fail() {
+        that._deleting = false;
+        wx.showToast({ title: '网络错误', icon: 'none' });
+      }
+    );
+  },
+
+  // ============================================
   // 表单字段
   // ============================================
   onDealGroupIdChange(e) {

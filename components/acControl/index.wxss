@@ -1,0 +1,287 @@
+/* 空调遥控弹窗样式（主题色取全局 --main-color） */
+.ac-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+  z-index: 1000;
+}
+
+.ac-modal--show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.ac-panel {
+  width: 86%;
+  max-width: 640rpx;
+  background: #ffffff;
+  border-radius: 32rpx;
+  overflow: hidden;
+  transform: scale(0.92) translateY(24rpx);
+  transition: transform 0.25s ease;
+  box-shadow: 0 16rpx 48rpx rgba(0, 0, 0, 0.18);
+}
+
+.ac-modal--show .ac-panel {
+  transform: scale(1) translateY(0);
+}
+
+/* 头部 */
+.ac-panel__header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx 0 24rpx;
+}
+
+.ac-panel__title {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #303133;
+}
+
+.ac-panel__close {
+  position: absolute;
+  right: 24rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 52rpx;
+  height: 52rpx;
+  line-height: 48rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: #f2f3f5;
+  color: #909399;
+  font-size: 34rpx;
+}
+
+/* 主体 */
+.ac-panel__body {
+  padding: 10rpx 40rpx 44rpx;
+}
+
+/* 温度区 */
+.ac-temp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 20rpx;
+  background: #f7f8fa;
+  border-radius: 24rpx;
+  margin-bottom: 24rpx;
+}
+
+.ac-temp__display {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ac-temp__value {
+  font-size: 88rpx;
+  font-weight: bold;
+  line-height: 1.1;
+  color: var(--main-color);
+}
+
+.ac-temp__unit {
+  font-size: 44rpx;
+  margin-left: 4rpx;
+}
+
+.ac-temp__label {
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 6rpx;
+  letter-spacing: 4rpx;
+}
+
+/* 圆形按钮 */
+.ac-round-btn {
+  width: 96rpx;
+  height: 96rpx;
+  line-height: 88rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--main-color);
+  font-size: 56rpx;
+  font-weight: bold;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+}
+
+.ac-round-btn--sm {
+  width: 64rpx;
+  height: 64rpx;
+  line-height: 58rpx;
+  font-size: 40rpx;
+}
+
+.ac-pressed {
+  opacity: 0.75;
+  transform: scale(0.96);
+}
+
+/* 风量区 */
+.ac-fan {
+  display: flex;
+  align-items: center;
+  padding: 20rpx;
+  background: #f7f8fa;
+  border-radius: 24rpx;
+  margin-bottom: 24rpx;
+}
+
+.ac-fan__label {
+  width: 96rpx;
+  font-size: 26rpx;
+  color: #606266;
+  text-align: center;
+}
+
+.ac-fan__dots {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 16rpx;
+}
+
+.ac-fan__dot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 50%;
+  background: #e4e7ed;
+  margin: 0 10rpx;
+  transition: background 0.2s ease;
+}
+
+.ac-fan__dot--on {
+  background: var(--main-color);
+}
+
+/* 模式区 */
+.ac-modes {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.ac-mode {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24rpx 0;
+  background: #f7f8fa;
+  border-radius: 20rpx;
+  color: #606266;
+  font-size: 26rpx;
+  margin-right: 20rpx;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.ac-mode:last-child {
+  margin-right: 0;
+}
+
+.ac-mode--cool {
+  background: #e7f1fb;
+  color: #4a90d9;
+}
+
+.ac-mode--heat {
+  background: #fdefe3;
+  color: #e6832f;
+}
+
+.ac-mode--auto {
+  background: #f1ecfa;
+  color: #8b72d9;
+}
+
+.ac-mode--on {
+  background: var(--main-color);
+  color: #ffffff;
+}
+
+.ac-mode__icon {
+  font-size: 48rpx;
+  margin-bottom: 8rpx;
+}
+
+.ac-mode__text {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+/* 扫风区 */
+.ac-swings {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 32rpx;
+}
+
+.ac-swing {
+  width: calc(50% - 10rpx);
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e8f5eb;
+  border-radius: 20rpx;
+  color: #4a9e5c;
+  font-size: 28rpx;
+  font-weight: 600;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.ac-swing--on {
+  background: var(--main-color);
+  color: #ffffff;
+}
+
+.ac-swing__icon {
+  font-size: 38rpx;
+  margin-right: 10rpx;
+}
+
+/* 电源区 */
+.ac-power {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ac-power__btn {
+  width: calc(50% - 10rpx);
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.ac-power__btn--on {
+  background: linear-gradient(135deg, #ee0a24, #ff6b6b);
+  box-shadow: 0 8rpx 20rpx rgba(238, 10, 36, 0.25);
+}
+
+.ac-power__btn--off {
+  background: #c8c9cc;
+  box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, 0.1);
+}

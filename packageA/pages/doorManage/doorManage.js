@@ -290,6 +290,12 @@ Page({
       })
     }
   },
+  // 点歌机设置
+  setKtv(e) {
+    wx.navigateTo({
+      url: '/packageA/pages/ktvSetting/ktvSetting?storeId=' + e.currentTarget.dataset.id,
+    })
+  },
   resetQrCode(e){
     var that = this;
     let storeId = e.currentTarget.dataset.id

@@ -1,6 +1,7 @@
 // pages/roomRenew/roomRenew.js
 const app = getApp()
 var http = require('../../utils/http');
+var embeddedPay = require('../../utils/embeddedPay');
 var Moment = require('../../lib/moment.js');
 Page({
 
@@ -82,6 +83,14 @@ Page({
     }else{
       that.getOrderInfo();
       that.getCouponListData();
+      //从半屏收银台返回：结束本次续费流程（关闭续费弹窗、清空续费选择），并延迟补刷确保续费时长已更新
+      var payBack = embeddedPay.onPageShow();
+      if (payBack) {
+        that.renewCancel();
+        embeddedPay.refreshAfterPay(function () {
+          that.getOrderInfo();
+        }, 1, 3000);
+      }
     }
   },
 
@@ -248,22 +257,8 @@ Page({
         function success(info) {
           if (info.code == 0) {
             console.log('锁定微信支付订单');
-            if(pay.data.prePayTn){
-              wx.openEmbeddedMiniProgram({
-                appId: pay.data.appId,
-                envVersion: 'release',
-                path: pay.data.prePayTn,
-                success:(res)=>{
-                  console.log(res)
-                },
-                fail:(err)=>{
-                  wx.showToast({
-                    title: err,
-                    icon: 'none'
-                  })
-                }
-              })
-            }else{
+            //半屏收银台支付；无prePayTn时回退原生微信支付（payMent，原生逻辑不变）
+            if (!embeddedPay.launchPay(pay, that.data.renewOrderNo)) {
               that.payMent(pay);
             }
           } else {
@@ -293,9 +288,9 @@ Page({
       'paySign': pay.data.paySign,
       'success': function (res) {
         //console.log('*************支付成功');
-        // setTimeout(function () {
-        // }, 1000);
-        // that.getOrderInfo()
+        //微信支付成功后由后端回调完成续费，这里刷新订单并关闭续费弹窗（与orderDetail页payMent一致）
+        that.getOrderInfo()
+        that.renewCancel()
       },
       'fail': function (res) {
         wx.showToast({

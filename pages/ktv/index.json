@@ -1,5 +1,7 @@
 {
-  "usingComponents": {},
+  "usingComponents": {
+    "ac-control": "../../components/acControl/index"
+  },
   "navigationStyle": "custom",
   "backgroundColor": "#F8F9FA"
 }

@@ -1,67 +1,161 @@
 <!-- packageA/pages/tuangou/mtRoomType.wxml -->
 <view class="page">
   <!-- 表格标题 -->
-  <view class="table-caption">美团包型包间管理</view>
+  <!-- <view class="table-caption">美团包型包间管理</view> -->
 
-  <!-- 提示语 -->
-  <view class="list-tip">
-    <view class="list-tip-left">
-      <van-icon name="clock" size="24rpx" color="#8E8E93" />
-      <text>同步后约30秒生效，30秒内请勿重复同步</text>
-    </view>
-    <view class="list-tip-refresh" hover-class="list-tip-refresh--active" bindtap="onRefresh">
-      <van-icon name="replay" size="28rpx" color="#1989fa" />
-      <text>刷新</text>
+  <!-- 显著提醒：两种同步方式只能二选一 -->
+  <view class="exclusive-tip">
+    <van-icon name="warning" size="32rpx" color="#d97706" />
+    <view class="exclusive-tip-body">
+      <view class="exclusive-tip-title">按包型同步和按房间同步，只能二选一</view>
+      <view class="exclusive-tip-text">已使用其中一种后，另一种方式将无法提交</view>
+      <view class="exclusive-tip-text">上架套餐后，修改房间类型、删除/新增房间会导致失效</view>
     </view>
   </view>
 
-  <!-- 表格 -->
-  <view class="table-wrap">
-    <view class="table-header">
-      <text class="th th-type">包间类型</text>
-      <text class="th th-rooms">包间列表</text>
-      <text class="th th-action">操作</text>
+  <!-- TAB：按房间类型同步 -->
+  <view class="sync-tab">
+    <view class="sync-tab-header" hover-class="sync-tab-header--active" data-tab="type" bindtap="onTabToggle">
+      <view class="sync-tab-header-top">
+        <view class="sync-tab-title">按房间类型同步</view>
+        <van-icon name="{{ activeTab === 'type' ? 'arrow-up' : 'arrow-down' }}" size="30rpx" color="#9aa69d" />
+      </view>
+      <view class="sync-tab-desc">
+        <van-icon name="info" size="24rpx" color="#3e8a52" />
+        <text class="sync-tab-desc-text">一个类型房间类型绑定多个包间，美团上架的套餐数量少一些</text>
+      </view>
     </view>
 
-    <view class="table-empty" wx:if="{{list.length === 0}}">
-      <text class="table-empty-text">暂无数据</text>
+    <!-- 展开内容：点击 TAB 后加载 -->
+    <view class="sync-tab-body" wx:if="{{ activeTab === 'type' }}">
+      <!-- 提示语 -->
+      <view class="list-tip">
+        <view class="list-tip-left">
+          <van-icon name="clock" size="24rpx" color="#8E8E93" />
+          <text>同步后约30秒生效，30秒内请勿重复同步</text>
+        </view>
+        <view class="list-tip-refresh" hover-class="list-tip-refresh--active" bindtap="onRefresh">
+          <van-icon name="replay" size="28rpx" color="#1989fa" />
+          <text>刷新</text>
+        </view>
+      </view>
+
+      <!-- 表格 -->
+      <view class="table-wrap">
+        <view class="table-header">
+          <text class="th th-type">包间类型</text>
+          <text class="th th-rooms">包间列表</text>
+          <text class="th th-action">操作</text>
+        </view>
+
+        <view class="table-empty" wx:if="{{list.length === 0}}">
+          <text class="table-empty-text">暂无数据</text>
+        </view>
+
+        <view class="table-body">
+          <view class="table-row" wx:for="{{list}}" wx:key="roomTypeId">
+            <view class="td td-type">
+              <text class="type-name">{{item.roomTypeStr}}</text>
+            </view>
+
+            <view class="td td-rooms">
+              <view wx:if="{{item.roomList && item.roomList.length > 0 && item.roomList.length === item.roomInfoList.length}}" class="status-badge status-synced">
+                <van-icon name="passed" size="22rpx" />
+                <text>已同步</text>
+              </view>
+              <view wx:elif="{{item.roomList && item.roomList.length > 0 && item.roomList.length !== item.roomInfoList.length}}" class="status-badge status-updated">
+                <van-icon name="warning" size="22rpx" />
+                <text>有更新</text>
+              </view>
+              <view class="room-list">
+                <text class="room-name" wx:for="{{item.roomInfoList}}" wx:key="roomId" wx:for-item="room">{{room.roomName}}</text>
+              </view>
+            </view>
+
+            <view class="td td-action">
+              <block wx:if="{{item.roomList && item.roomList.length > 0}}">
+                <van-button wx:if="{{item.roomList.length !== item.roomInfoList.length}}" size="small" type="primary" round plain custom-class="btn-sync-small"
+                  data-item="{{item}}" bind:click="openSyncDialog">更新</van-button>
+                <van-button size="small" type="danger" round plain custom-class="btn-delete-small"
+                  data-item="{{item}}" data-from="type" bind:click="onDelete">删除</van-button>
+              </block>
+              <van-button wx:else size="small" type="primary" round plain custom-class="btn-sync-small"
+                data-item="{{item}}" bind:click="openSyncDialog">同步美团</van-button>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- TAB：按具体房间同步 -->
+  <view class="sync-tab">
+    <view class="sync-tab-header" hover-class="sync-tab-header--active" data-tab="room" bindtap="onTabToggle">
+      <view class="sync-tab-header-top">
+        <view class="sync-tab-title">按具体房间同步</view>
+        <van-icon name="{{ activeTab === 'room' ? 'arrow-up' : 'arrow-down' }}" size="30rpx" color="#9aa69d" />
+      </view>
+      <view class="sync-tab-desc">
+        <van-icon name="info" size="24rpx" color="#3e8a52" />
+        <text class="sync-tab-desc-text">每个房间独立上架到美团，需要上架的美团套餐数量会多很多</text>
+      </view>
     </view>
 
-    <view class="table-body">
-      <view class="table-row" wx:for="{{list}}" wx:key="roomTypeId">
-        <view class="td td-type">
-          <text class="type-name">{{item.roomTypeStr}}</text>
+    <!-- 展开内容：点击 TAB 后加载 -->
+    <view class="sync-tab-body" wx:if="{{ activeTab === 'room' }}">
+      <!-- 提示语 -->
+      <view class="list-tip">
+        <view class="list-tip-left">
+          <van-icon name="clock" size="24rpx" color="#8E8E93" />
+          <text>同步后约30秒生效，30秒内请勿重复同步</text>
+        </view>
+        <view class="list-tip-refresh" hover-class="list-tip-refresh--active" bindtap="onRefresh">
+          <van-icon name="replay" size="28rpx" color="#1989fa" />
+          <text>刷新</text>
+        </view>
+      </view>
+
+      <!-- 表格：仅展示房间名称与同步状态，按房间单独同步 -->
+      <view class="table-wrap">
+        <view class="table-header">
+          <text class="th th-room-name">房间名称</text>
+          <text class="th th-room-status">同步状态</text>
+          <text class="th th-action">操作</text>
         </view>
 
-        <view class="td td-rooms">
-          <view wx:if="{{item.roomList && item.roomList.length > 0 && item.roomList.length === item.roomInfoList.length}}" class="status-badge status-synced">
-            <van-icon name="passed" size="22rpx" />
-            <text>已同步</text>
-          </view>
-          <view wx:elif="{{item.roomList && item.roomList.length > 0 && item.roomList.length !== item.roomInfoList.length}}" class="status-badge status-updated">
-            <van-icon name="warning" size="22rpx" />
-            <text>有更新</text>
-          </view>
-          <view class="room-list">
-            <text class="room-name" wx:for="{{item.roomInfoList}}" wx:key="roomId" wx:for-item="room">{{room.roomName}}</text>
-          </view>
+        <view class="table-empty" wx:if="{{roomList.length === 0}}">
+          <text class="table-empty-text">暂无数据</text>
         </view>
 
-        <view class="td td-action">
-          <block wx:if="{{!item.roomTypeCode}}">
-            <van-button size="small" type="danger" round plain custom-class="btn-delete-small"
-              data-item="{{item}}" bind:click="onDelete">删除</van-button>
-          </block>
-          <block wx:elif="{{!item.roomList || item.roomList.length === 0}}">
-            <van-button size="small" type="primary" round plain custom-class="btn-sync-small"
-              data-item="{{item}}" bind:click="openSyncDialog">同步美团</van-button>
-          </block>
-          <block wx:else>
-            <van-button wx:if="{{item.roomList.length !== item.roomInfoList.length}}" size="small" type="primary" round plain custom-class="btn-sync-small"
-              data-item="{{item}}" bind:click="openSyncDialog">更新</van-button>
-            <van-button size="small" type="danger" round plain custom-class="btn-delete-small"
-              data-item="{{item}}" bind:click="onDelete">删除</van-button>
-          </block>
+        <view class="table-body">
+          <view class="table-row" wx:for="{{roomList}}" wx:key="roomId">
+            <view class="td td-room-name">
+              <text class="type-name">{{item.roomName}}</text>
+              <text class="room-id-text">类型: {{item.parentTypeName}} · ID: {{item.roomId}}</text>
+            </view>
+
+            <view class="td td-room-status">
+              <view wx:if="{{item.synced}}" class="status-badge status-synced">
+                <van-icon name="passed" size="22rpx" />
+                <text>已同步</text>
+              </view>
+              <view wx:else class="status-badge status-unsynced">
+                <van-icon name="warning" size="22rpx" />
+                <text>未同步</text>
+              </view>
+            </view>
+
+            <view class="td td-action">
+              <block wx:if="{{item.synced}}">
+                <van-button size="small" type="primary" round plain custom-class="btn-sync-small"
+                  data-item="{{item}}" bind:click="openSyncDialog">更新</van-button>
+                <van-button size="small" type="danger" round plain custom-class="btn-delete-small"
+                  data-item="{{item}}" data-from="room" bind:click="onDelete">删除</van-button>
+              </block>
+              <van-button wx:else size="small" type="primary" round plain custom-class="btn-sync-small"
+                data-item="{{item}}" bind:click="openSyncDialog">同步美团</van-button>
+            </view>
+          </view>
         </view>
       </view>
     </view>

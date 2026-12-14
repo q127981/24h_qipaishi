@@ -2,6 +2,9 @@
 const app = getApp()
 var http = require('../../../utils/http');
 var lock = require('../../../utils/lock.js');
+var acControl = require('../../../utils/acControl.js');
+var bleSpeaker = require('../../../utils/bleSpeaker.js');
+
 Page({
 
   /**
@@ -22,13 +25,15 @@ Page({
     roomName: '',
     roomId: '',
     kongtiaoShow: false,//空调控制显示
-    temperature: 26,
-    mode: '',
-    verticalSwing: false,
-    horizontalSwing: false,
-    fanSpeed: '',
-    fanDelta: '',
-    power: false,
+    showShopBtn: false,//是否显示商品点单按钮（门店存在上架商品时才显示）
+    //蓝牙音箱
+    showBtSpeaker: false,
+    btInfo: {},
+    btConnected: false,
+    btBusy: false,
+    btLoadingText: '',//蓝牙操作进行中的提示文案（为空表示不在进行中）
+    btMaxVol: 100,
+    btMaxVolOptions: [50, 60, 70, 80, 90, 100],
   },
 
   /**
@@ -37,7 +42,7 @@ Page({
   onLoad(options) {
     this.getXiaLaListAdmin();
     this.getuserinfo();
-   
+    this.bindBtState();
   },
 
   /**
@@ -58,20 +63,23 @@ Page({
    */
   onShow() {
     this.getDoorList()
+    this.checkShopProduct(this.data.storeId)
   },
 
   /**
    * 生命周期函数--监听页面隐藏
    */
   onHide() {
-
+    //离开页面时释放 BLE，避免占着音箱唯一的一条连接
+    bleSpeaker.disconnect().catch(function () { })
   },
 
   /**
    * 生命周期函数--监听页面卸载
    */
   onUnload() {
-
+    this.unbindBtState()
+    bleSpeaker.disconnect().catch(function () { })
   },
 
   /**
@@ -185,6 +193,35 @@ Page({
       }
     })
     this.getDoorList("refresh")
+    this.checkShopProduct(this.data.storeId)
+  },
+  // 查询门店是否有上架商品，决定是否显示商品点单按钮
+  checkShopProduct: function (storeId) {
+    let that = this
+    if (!storeId) {
+      that.setData({
+        showShopBtn: false
+      })
+      return
+    }
+    http.request(
+      "/member/store/hasOnSaleProduct/" + storeId,
+      "1",
+      "post", {
+    },
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function success(info) {
+        if (info.code == 0) {
+          that.setData({
+            showShopBtn: info.data === true
+          })
+        }
+      },
+      function fail(info) {
+
+      }
+    )
   },
   // 开房间门
   openDoor: function (e) {
@@ -459,6 +496,229 @@ Page({
       roomName: '',
     })
   },
+  // ===== 蓝牙音箱（管理员） =====
+  //订阅 BLE 连接状态，用于判断是否需要重新连接后再下发改名指令
+  bindBtState() {
+    var that = this
+    if (that._btUnbind) {
+      return
+    }
+    that._btUnbind = bleSpeaker.onStateChange(function (st) {
+      that.setData({ btConnected: !!st.connected })
+    })
+  },
+  unbindBtState() {
+    if (this._btUnbind) {
+      this._btUnbind()
+      this._btUnbind = null
+    }
+  },
+  //打开蓝牙音箱弹窗
+  openBtSpeaker() {
+    var that = this
+    //隐藏房间控制弹层，避免两个弹层重叠
+    that.setData({ showRoomOp: false, showBtSpeaker: true, btBusy: true, btConnected: false, btLoadingText: '正在获取音箱信息…' })
+    that.bindBtState()
+    http.request(
+      '/member/device/bluetooth/info',
+      '1',
+      'post',
+      { roomId: that.data.roomId },
+      app.globalData.userDatatoken.accessToken,
+      '获取中...',
+      function success(info) {
+        that.setData({ btBusy: false, btLoadingText: '' })
+        if (info.code == 0) {
+          that._btBleName = info.data.bleName
+          that.setData({
+            btInfo: info.data,
+            //设备端最大音量无查询指令，这里回显本机上次设置的值
+            btMaxVol: that.getBtMaxVol(),
+          })
+        } else {
+          wx.showModal({ content: info.msg, showCancel: false })
+        }
+      },
+      function fail(info) {
+        that.setData({ btBusy: false, btLoadingText: '' })
+      }
+    )
+  },
+  closeBtSpeaker() {
+    //关闭弹窗时确保不残留 BLE 连接（音箱只允许一条连接）
+    bleSpeaker.disconnect().catch(function () { })
+    this.setData({ showBtSpeaker: false, showRoomOp: true, btConnected: false })
+  },
+  //向服务端请求指令帧
+  requestBtFrames(action, extra) {
+    var that = this
+    return new Promise(function (resolve, reject) {
+      http.request(
+        '/member/device/bluetooth/command',
+        '1',
+        'post',
+        Object.assign({ roomId: that.data.roomId, action: action }, extra || {}),
+        app.globalData.userDatatoken.accessToken,
+        '',
+        function success(info) {
+          if (info.code == 0) {
+            if (info.data && info.data.a2dpName) {
+              that.setData({ 'btInfo.a2dpName': info.data.a2dpName, 'btInfo.bleName': info.data.bleName })
+            }
+            resolve(info.data)
+          } else {
+            reject(new Error(info.msg || '获取指令失败'))
+          }
+        },
+        function fail(info) {
+          reject(new Error('网络异常'))
+        }
+      )
+    })
+  },
+  //一次性执行：连接 -> 认证 -> 写指令 -> 立即断开
+  //音箱同一时间只允许一条 BLE 连接，管理员不能长期占用，否则用户端无法认证
+  btRunOnce(task) {
+    var that = this
+    var bleName = that.data.btInfo.bleName
+    if (!bleName) {
+      return Promise.reject(new Error('缺少蓝牙音箱编码'))
+    }
+    bleSpeaker.setFrameProvider(that.requestBtFrames.bind(that))
+    return bleSpeaker.runOnce(bleName, task).then(
+      function (resp) {
+        that.setData({ btConnected: false })
+        return resp
+      },
+      function (err) {
+        that.setData({ btConnected: false })
+        throw err
+      }
+    )
+  },
+  //最大音量本地缓存（设备无查询指令，按房间记住上次设置值）
+  getBtMaxVol() {
+    try {
+      var val = Number(wx.getStorageSync('btMaxVol_' + this.data.roomId))
+      return val >= 50 && val <= 100 ? val : 100
+    } catch (e) {
+      return 100
+    }
+  },
+  //设置音箱最大音量（50~100），设备持久化并对所有调音量路径生效
+  onBtMaxVolSelect(e) {
+    var that = this
+    var volume = Number(e.currentTarget.dataset.value)
+    if (!volume || that.data.btBusy) {
+      return
+    }
+    var prevVol = that.data.btMaxVol
+    that.setData({ btMaxVol: volume, btBusy: true, btLoadingText: '正在连接音箱并设置…' })
+    that
+      .btRunOnce(function () {
+        return bleSpeaker.exec('maxVolume', { volume: volume })
+      })
+      .then(function (resp) {
+        if (!resp || !resp.ok) {
+          that.setData({ btBusy: false, btLoadingText: '', btMaxVol: prevVol })
+          wx.showToast({ title: '最大音量设置失败', icon: 'none' })
+          return
+        }
+        if (wx.vibrateShort) {
+          wx.vibrateShort({ type: 'light' })
+        }
+        try {
+          wx.setStorageSync('btMaxVol_' + that.data.roomId, volume)
+        } catch (e) { }
+        that.setData({ btBusy: false, btLoadingText: '' })
+        wx.showToast({ title: '最大音量已设为' + volume + '%', icon: 'none' })
+      })
+      .catch(function (err) {
+        that.setData({ btBusy: false, btLoadingText: '', btMaxVol: prevVol })
+        wx.showToast({ title: (err && err.message) || '最大音量设置失败', icon: 'none' })
+      })
+  },
+  //修改 A2DP 蓝牙名称（最多31字节，中文最多10个字）
+  editBtName() {
+    var that = this
+    if (that.data.btBusy) {
+      return
+    }
+    wx.showModal({
+      title: '修改蓝牙名称',
+      editable: true,
+      placeholderText: '名称最长10个中文或字母',
+      content: that.data.btInfo.a2dpName || '',
+      success(res) {
+        if (!res.confirm) {
+          return
+        }
+        var name = (res.content || '').trim()
+        if (!name) {
+          wx.showToast({ title: '名称不能为空', icon: 'none' })
+          return
+        }
+        if (that.utf8Length(name) > 31) {
+          wx.showToast({ title: '名称最长10个中文或字母', icon: 'none' })
+          return
+        }
+        that.saveBtName(name)
+      },
+    })
+  },
+  utf8Length(str) {
+    var len = 0
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i)
+      if (code < 0x80) len += 1
+      else if (code < 0x800) len += 2
+      else len += 3
+    }
+    return len
+  },
+  saveBtName(name) {
+    var that = this
+    that.setData({ btBusy: true, btLoadingText: '正在保存名称…' })
+    http.request(
+      '/member/device/bluetooth/saveName',
+      '1',
+      'post',
+      { roomId: that.data.roomId, name: name },
+      app.globalData.userDatatoken.accessToken,
+      '保存中...',
+      function success(info) {
+        if (info.code == 0) {
+          that.setData({
+            'btInfo.a2dpName': info.data.a2dpName,
+            'btInfo.bleName': info.data.bleName,
+            btLoadingText: '正在连接音箱并写入名称…',
+          })
+          //一次性连接并认证，写入服务端返回的改名帧后立即断开
+          that
+            .btRunOnce(function () {
+              return bleSpeaker.writeFrames(info.data.frames)
+            })
+            .then(function () {
+              that.setData({ btBusy: false, btLoadingText: '', btConnected: false })
+              wx.showToast({ title: '改名成功，音箱将断开需重新配对', icon: 'none', duration: 2500 })
+            })
+            .catch(function (err) {
+              that.setData({ btBusy: false, btLoadingText: '', btConnected: false })
+              wx.showModal({
+                content: '名称已保存，但下发到音箱失败：' + ((err && err.message) || ''),
+                showCancel: false,
+              })
+            })
+        } else {
+          that.setData({ btBusy: false, btLoadingText: '' })
+          wx.showModal({ content: info.msg, showCancel: false })
+        }
+      },
+      function fail(info) {
+        that.setData({ btBusy: false, btLoadingText: '' })
+      }
+    )
+  },
   runStoreYunlaba: function (e) {
     var that = this;
     if (!that.data.storeId) {
@@ -687,6 +947,49 @@ Page({
       }
     })
   },
+  // 设为脏房
+  setRoomDirty: function (e) {
+    let that = this;
+    let roomId = that.data.roomItem.roomId;
+    wx.showModal({
+      title: '提示',
+      content: '该房间状态变成待清洁状态，并新增一条保洁任务。您是否确认设置此房间为脏房?',
+      complete: (res) => {
+        if (res.cancel) {
+        }
+        if (res.confirm) {
+          if (app.globalData.isLogin) {
+            http.request(
+              "/member/store/setRoomDirty/" + roomId,
+              "1",
+              "post", {
+              "roomId": roomId
+            },
+              app.globalData.userDatatoken.accessToken,
+              "",
+              function success(info) {
+                if (info.code == 0) {
+                  wx.showToast({
+                    title: '操作成功',
+                    icon: 'success'
+                  })
+                  that.getDoorList();
+                } else {
+                  wx.showModal({
+                    content: info.msg,
+                    showCancel: false,
+                  })
+                }
+              },
+              function fail(info) {
+
+              }
+            )
+          }
+        }
+      }
+    })
+  },
   // 代下单
   toPlaceOrder: function () {
     this.setData({
@@ -715,117 +1018,18 @@ Page({
     }
   },
 
-  hideModal() {
+  // 空调组件回调：关闭弹窗 / 上报控制指令
+  onAcClose() {
     this.setData({ kongtiaoShow: false });
   },
-
-  stopPropagation(e) {
-    // e.stopPropagation();
-  },
-
-  adjustTemperature(e) {
-    //调节温度 升高温度67 降低温度68
-    const delta = parseInt(e.currentTarget.dataset.delta);
-    if (delta == 1) {
-      this.sendKongtiaoControl(67);
-    } else {
-      this.sendKongtiaoControl(68);
-    }
-  },
-
-  setMode(e) {
-    const newMode = e.currentTarget.dataset.mode;
-    //设置模式 制冷20 制热21 自动24
-    this.setData({ mode: newMode })
-    setTimeout(() => {
-      this.setData({ mode: '' })
-    }, 300);
-    if (newMode == 'cool') {
-      this.sendKongtiaoControl(20);
-    } else if (newMode == 'heat') {
-      this.sendKongtiaoControl(21);
-    } else if (newMode == 'auto') {
-      this.sendKongtiaoControl(24);
-    }
-  },
-
-  toggleVerticalSwing() {
-    //上下扫风 开始63 停止65
-    this.setData({ verticalSwing: !this.data.verticalSwing });
-    if (this.data.verticalSwing) {
-      this.sendKongtiaoControl(63);
-    } else {
-      this.sendKongtiaoControl(65);
-    }
-  },
-
-  toggleHorizontalSwing() {
-    //左右扫风 开始64 停止66
-    this.setData({ horizontalSwing: !this.data.horizontalSwing });
-    if (this.data.horizontalSwing) {
-      this.sendKongtiaoControl(64);
-    } else {
-      this.sendKongtiaoControl(66);
-    }
-  },
-
-  adjustFanSpeed(e) {
-    //增大风速69 减小风速70
-    const delta = parseInt(e.currentTarget.dataset.delta);
-    let newSpeed = this.data.fanSpeed + delta;
-    newSpeed = Math.max(1, Math.min(5, newSpeed));
-    console.log('delta:' + delta);
-    console.log('newSpeed:' + newSpeed);
-    this.setData({
-      fanSpeed: newSpeed,
-      fanDelta: delta
-    });
-    if (delta == 1) {
-      this.sendKongtiaoControl(69);
-    } else {
-      this.sendKongtiaoControl(70);
-    }
-  },
-  togglePowerOn() {
-    let that = this;
-    // 开机 0 温度默认26度
-    that.setData({
-      temperature: 26,
-    });
-    that.sendKongtiaoControl(0);
-  },
-  togglePowerOff() {
-    // 关机 1
-    this.sendKongtiaoControl(1);
+  onAcAction(e) {
+    this.sendKongtiaoControl(e.detail.cmd);
   },
   sendKongtiaoControl(cmd) {
-    let that = this;
-    http.request(
-      "/member/store/controlKT",
-      "1",
-      "post", {
-      "roomId": that.data.roomId,
-      "cmd": cmd
-    },
-      app.globalData.userDatatoken.accessToken,
-      "提交中...",
-      function success(info) {
-        if (info.code == 0) {
-          wx.showToast({
-            title: "操作成功",
-            icon: 'none'
-          })
-        } else {
-          wx.showModal({
-            title: "提示",
-            content: info.msg,
-            showCancel: false,
-          })
-        }
-      },
-      function fail(info) {
-      }
-    )
+    acControl.sendAcCommand("/member/store/controlKT", {
+      roomId: this.data.roomId,
+      cmd: cmd,
+    });
   },
   opBlueLock(e){
     let that = this;

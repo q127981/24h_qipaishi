@@ -55,8 +55,8 @@
     <view class="account-box" wx:if="{{isLogin}}">
       <view class="top">我的账户</view>
       <view class="account-bottom">
-        <view bind:tap="goScore">
-          <text class="num">0</text>
+        <view bind:tap="">
+          <text class="num">{{userinfo.totalScore || 0}}</text>
           <text>积分</text>
         </view>
         <!-- <navigator url="/packageA/pages/myPackCard/index">
@@ -183,7 +183,7 @@
       </view>
     </block>
   </view>
-  <view class="version">版本:26.09.16</view>
+  <view class="version">版本:26.12.15</view>
 </view>
 
 <view wx:if="{{showExpireModal}}" class="expire-mask">
@@ -207,3 +207,6 @@
     </view>
   </view>
 </view>
+
+<!-- 自定义 tabBar 占位，避免页面底部内容被遮挡 -->
+<view class="tabbar-placeholder"></view>

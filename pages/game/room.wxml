@@ -35,7 +35,7 @@
   <view class="room-hero">
       <view class="room-hero-row">
         <view class="room-hero-left">
-          <text class="room-id">ID.{{keyNo}}</text>
+          <!-- <text class="room-id">ID.{{keyNo}}</text> -->
           <view class="room-meta">
             <text class="room-meta-tag room-meta-mode">{{mode == 0 ? '多人计分' : '房主计分'}}</text>
             <text class="room-meta-tag room-meta-mult">{{multiple}}倍</text>
@@ -44,7 +44,7 @@
         </view>
         <view class="room-hero-right">
           <view class="settle-btn" wx:if="{{isOwner == 1 && settlement == 0}}" hover-class="btn-hover" bindtap="openSettle">
-            <text>结算</text>
+            <text>结算对局</text>
           </view>
           <view class="settle-btn settled" wx:if="{{settlement == 1}}">
             <text>已结算</text>
@@ -55,6 +55,22 @@
     <!-- 声明 -->
     <view class="notice-bar">
       <text>本工具仅供娱乐计分，不涉及金钱，禁止用于非法行为</text>
+    </view>
+
+    <!-- 关联订单（仅房主可见）：暂时隐藏 -->
+    <view class="card order-card" wx:if="{{false}}">
+      <view class="card-head">
+        <view class="card-title-wrap">
+          <text class="card-title">关联订单</text>
+          <text class="order-no-tag bound" wx:if="{{orderNo}}">{{orderNo}}</text>
+        </view>
+        <view class="order-bind-btn" wx:if="{{!orderNo}}" hover-class="batch-btn-h" bindtap="onOrderTagTap">去关联</view>
+        <view class="order-unbind-btn" wx:if="{{orderNo}}" hover-class="batch-btn-h" bindtap="unbindOrder">取消关联</view>
+      </view>
+      <view class="order-card-desc">
+        <iconfont name="naozhong1" size="13" color="#4C9A60"></iconfont>
+        <text class="order-card-desc-text">关联订单后，可联动触发房间内智能BOX计分提醒</text>
+      </view>
     </view>
 
     <!-- 玩家列表 -->
@@ -305,3 +321,27 @@
     <view class="settle-count" wx:if="{{settleCountdown > 0}}">{{settleCountdown}}</view>
   </view>
 </van-dialog>
+
+<!-- 关联订单选择弹窗：点击标题后“未关联”弹出 -->
+<van-popup show="{{orderPickerShow}}" round closeable position="bottom" custom-style="padding:0;" bind:close="closeOrderPicker">
+  <view class="popup-batch">
+    <view class="batch-header">
+      <view class="popup-title">选择关联订单</view>
+    </view>
+    <scroll-view scroll-y class="batch-scroll order-picker-scroll">
+      <view class="order-picker-loading" wx:if="{{orderLoading}}">订单加载中...</view>
+      <block wx:else>
+        <view class="order-picker-item {{item.status == 0 || item.status == 1 ? '' : 'disabled'}}"
+              wx:for="{{orderOptions}}" wx:key="orderNo"
+              bindtap="onOrderSelect" data-no="{{item.orderNo}}" data-status="{{item.status}}">
+          <view class="order-item-top">
+            <text class="order-item-no">{{item.orderNo}}</text>
+            <text class="order-item-status status-{{item.status}}">{{item.statusText}}</text>
+          </view>
+          <text class="order-item-info">{{item.infoText}}</text>
+        </view>
+        <view class="order-picker-empty" wx:if="{{orderOptions.length == 0}}">暂无可关联的订单</view>
+      </block>
+    </scroll-view>
+  </view>
+</van-popup>

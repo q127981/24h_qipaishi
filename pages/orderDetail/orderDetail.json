@@ -2,7 +2,8 @@
     "navigationBarTitleText": "订单详情",
     "usingComponents": {
       "van-overlay": "@vant/weapp/overlay/index",
-      "van-popup": "@vant/weapp/popup/index"
+      "van-popup": "@vant/weapp/popup/index",
+      "ac-control": "../../components/acControl/index"
     },
     
     "navigationBarBackgroundColor": "#5AAB6E",
