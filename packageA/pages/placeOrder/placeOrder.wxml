@@ -30,6 +30,7 @@
           value="{{phone}}"
           bindinput="onPhoneInput"
         />
+        <view class="paste-btn" bindtap="onPastePhone">粘贴</view>
       </view>
     </view>
 

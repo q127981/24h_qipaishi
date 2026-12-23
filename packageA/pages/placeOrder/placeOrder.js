@@ -69,8 +69,29 @@ Page({
 
   // 手机号输入
   onPhoneInput: function(e) {
+    // 部分输入法直接粘贴时会带入空格，统一去掉
     this.setData({
-      phone: e.detail.value
+      phone: (e.detail.value || '').replace(/\s+/g, '')
+    });
+  },
+
+  // 粘贴手机号：剪贴板内容可能带空格、全角空格、换行或短横线，清洗后再回填
+  onPastePhone: function() {
+    var that = this;
+    wx.getClipboardData({
+      success: function(res) {
+        var raw = (res.data || '') + '';
+        var cleaned = raw.replace(/[\s\u3000\-]/g, '');
+        if (!/^1\d{10}$/.test(cleaned)) {
+          wx.showToast({ title: '剪贴板中没有有效的手机号', icon: 'none' });
+          return;
+        }
+        that.setData({ phone: cleaned });
+        wx.showToast({ title: '已粘贴', icon: 'none' });
+      },
+      fail: function() {
+        wx.showToast({ title: '读取剪贴板失败', icon: 'none' });
+      }
     });
   },
 

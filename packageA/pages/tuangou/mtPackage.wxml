@@ -11,12 +11,24 @@
     </view>
   </view>
 
+  <!-- 同步超值套餐入口（美团一品多态门店可用） -->
+  <view class="great-value-entry" bindtap="openGreatValueDialog">
+    <view class="great-value-entry-icon">
+      <van-icon name="gold-coin" size="36rpx" color="#FFFFFF" />
+    </view>
+    <view class="great-value-entry-main">
+      <text class="great-value-entry-text">同步超值套餐</text>
+      <text class="great-value-entry-hint">同步后，将显示在美团APP团购货架</text>
+    </view>
+    <van-icon name="arrow" size="30rpx" color="#FF9500" />
+  </view>
+
   <!-- 顶部警示 -->
   <view class="warn">
     <view class="warn-icon">!</view>
     <view class="warn-text">
       <text class="warn-title">添加套餐后不要改动房间类型、新增或者删除房间</text>
-      <text class="warn-sub">会导致预订功能出现异常，需要重新同步房间、重新上架套餐</text>
+      <text class="warn-sub">会导致预订功能出现异常，需要重新同步房间、重新上架套餐；</text>
     </view>
   </view>
 
@@ -49,7 +61,7 @@
       </view>
 
       <view class="pkg-cell">
-        <text class="cell-lbl">包间类型</text>
+        <text class="cell-lbl">{{syncMode === 'room' ? '可用房间' : '包间类型'}}</text>
         <view class="cell-tags">
           <text class="cell-tag" wx:for="{{pkg.roomTypeNames}}" wx:key="*this">{{item}}</text>
         </view>
@@ -104,18 +116,22 @@
           </view>
         </view>
 
-        <!-- 包间类型 -->
+        <!-- 可选维度：按房型同步时选房型，按房间同步时选具体房间 -->
         <view class="section">
           <view class="section-label">
             <text class="req">*</text>
-            <text>包间类型</text>
+            <text>{{syncMode === 'room' ? '可选房间' : '包间类型'}}</text>
+            <text class="section-hint">{{syncLoading ? '正在加载…' : (syncMode === 'room' ? '按房间同步' : (syncMode === 'type' ? '按房型同步' : '未同步'))}}</text>
           </view>
           <view class="section-body">
-            <view class="chips">
-              <view wx:for="{{roomTypeOptions}}" wx:key="value"
+            <view class="chips" wx:if="{{syncMode && !syncLoading}}">
+              <view wx:for="{{syncMode === 'room' ? syncRoomOptions : syncTypeOptions}}" wx:key="value"
                 class="chip {{ form.roomTypeIdsMap[item.value] ? 'chip-on' : '' }}"
                 data-value="{{item.value}}" catchtap="onRoomTypeToggle">{{item.label}}</view>
             </view>
+            <view class="section-tip" wx:elif="{{syncLoading}}">正在加载已同步的房型/房间，请稍候…</view>
+            <view class="section-tip" wx:else>该门店还没有同步任何包型/房间，请先到「房间同步」完成同步后再设置套餐。</view>
+            <view class="section-tip" wx:if="{{syncConflict}}">检测到门店同时存在「按包型同步」和「按房间同步」，两者不能混用，当前按房间维度可选。</view>
           </view>
         </view>
 
@@ -216,6 +232,41 @@
         </view>
       </view>
 
+    </view>
+  </van-popup>
+
+  <!-- 同步超值套餐弹窗 -->
+  <van-popup show="{{greatValueVisible}}" round closeable position="bottom"
+    close-icon-position="top-right"
+    custom-style="border-radius: 28rpx 28rpx 0 0;"
+    bind:close="closeGreatValueDialog">
+    <view class="dialog">
+      <view class="dialog-head">
+        <text class="dialog-title">同步超值套餐</text>
+        <text class="dialog-sub">将美团团购标记为超值套餐，每次最多 5 个</text>
+      </view>
+
+      <view class="gv-body">
+        <view class="section">
+          <view class="section-label">
+            <text class="req">*</text>
+            <text>美团团购ID</text>
+            <text class="section-hint">至少 1 个，最多 5 个</text>
+          </view>
+          <view class="gv-input-row" wx:for="{{greatValueInputs}}" wx:key="id">
+            <text class="gv-input-index">{{index + 1}}</text>
+            <input class="gv-input" type="number" value="{{item.value}}" placeholder="请输入团购ID"
+              data-index="{{index}}" bindinput="onGreatValueInput" />
+          </view>
+        </view>
+      </view>
+
+      <view class="dialog-foot">
+        <view class="foot-cancel" bindtap="closeGreatValueDialog">取消</view>
+        <view class="foot-confirm" bindtap="submitGreatValueSync">
+          {{greatValueLoading ? '同步中...' : '确认同步'}}
+        </view>
+      </view>
     </view>
   </van-popup>
 

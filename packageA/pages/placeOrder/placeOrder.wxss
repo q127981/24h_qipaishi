@@ -96,6 +96,18 @@ page {
   align-items: center;
 }
 
+/* 手机号粘贴按钮 */
+.paste-btn {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  padding: 6rpx 20rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+  color: #5AAB6E;
+  border: 1rpx solid #5AAB6E;
+  border-radius: 24rpx;
+}
+
 .form-input {
   width: 100%;
   text-align: right;

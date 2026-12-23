@@ -13,8 +13,14 @@
     </view>
   </view>
 
+  <!-- 首屏骨架：同步方式判定完成前占位，避免两个 TAB 先闪现再消失造成页面跳动 -->
+  <view class="tab-skeleton" wx:if="{{firstLoading}}">
+    <view class="tab-skeleton-card"></view>
+    <view class="tab-skeleton-card"></view>
+  </view>
+
   <!-- TAB：按房间类型同步 -->
-  <view class="sync-tab">
+  <view class="sync-tab fade-in" wx:if="{{showTypeTab && !firstLoading}}">
     <view class="sync-tab-header" hover-class="sync-tab-header--active" data-tab="type" bindtap="onTabToggle">
       <view class="sync-tab-header-top">
         <view class="sync-tab-title">按房间类型同步</view>
@@ -22,12 +28,12 @@
       </view>
       <view class="sync-tab-desc">
         <van-icon name="info" size="24rpx" color="#3e8a52" />
-        <text class="sync-tab-desc-text">一个类型房间类型绑定多个包间，美团上架的套餐数量少一些</text>
+        <text class="sync-tab-desc-text">一个房间类型绑定多个包间，一个房间类型=多个房间</text>
       </view>
     </view>
 
     <!-- 展开内容：点击 TAB 后加载 -->
-    <view class="sync-tab-body" wx:if="{{ activeTab === 'type' }}">
+    <view class="sync-tab-body fade-in" wx:if="{{ activeTab === 'type' }}">
       <!-- 提示语 -->
       <view class="list-tip">
         <view class="list-tip-left">
@@ -89,7 +95,7 @@
   </view>
 
   <!-- TAB：按具体房间同步 -->
-  <view class="sync-tab">
+  <view class="sync-tab fade-in" wx:if="{{showRoomTab && !firstLoading}}">
     <view class="sync-tab-header" hover-class="sync-tab-header--active" data-tab="room" bindtap="onTabToggle">
       <view class="sync-tab-header-top">
         <view class="sync-tab-title">按具体房间同步</view>
@@ -97,12 +103,12 @@
       </view>
       <view class="sync-tab-desc">
         <van-icon name="info" size="24rpx" color="#3e8a52" />
-        <text class="sync-tab-desc-text">每个房间独立上架到美团，需要上架的美团套餐数量会多很多</text>
+        <text class="sync-tab-desc-text">每个房间独立上架到美团，一个房间类型=一个具体房间</text>
       </view>
     </view>
 
     <!-- 展开内容：点击 TAB 后加载 -->
-    <view class="sync-tab-body" wx:if="{{ activeTab === 'room' }}">
+    <view class="sync-tab-body fade-in" wx:if="{{ activeTab === 'room' }}">
       <!-- 提示语 -->
       <view class="list-tip">
         <view class="list-tip-left">
@@ -173,6 +179,20 @@
 
       <!-- 滚动表单区（固定高度，内容溢出内部滚动） -->
       <scroll-view scroll-y class="dialog-body">
+        <!-- 0. 房间名称：按房间同步时可自定义，默认原房间名 -->
+        <view class="form-card" wx:if="{{ currentSyncItem.roomId }}">
+          <view class="form-card-header">
+            <text class="form-required">*</text>
+            <text class="form-card-title">房间名称</text>
+            <text class="form-card-extra">展示给美团用户</text>
+          </view>
+          <view class="form-card-body">
+            <van-field type="text" value="{{ form.roomTypeName }}" placeholder="默认使用原房间名称" maxlength="{{ 20 }}"
+              bind:change="onRoomTypeNameChange" custom-class="form-field" />
+            <view class="form-tip">仅支持汉字、英文、数字，最多 20 个字符；不能包含空格、符号和表情</view>
+          </view>
+        </view>
+
         <!-- 1. 门店类型 (单选) -->
         <view class="form-card">
           <view class="form-card-header">
@@ -232,6 +252,21 @@
                 <van-radio name="0" custom-class="radio-item">否</van-radio>
                 <van-radio name="1" custom-class="radio-item">是</van-radio>
                 <van-radio name="2" custom-class="radio-item">部分有</van-radio>
+              </van-radio-group>
+            </view>
+          </view>
+
+          <!-- 窗户类型（单选，美团必填） -->
+          <view class="form-card">
+            <view class="form-card-header">
+              <text class="form-required">*</text>
+              <text class="form-card-title">窗户类型</text>
+            </view>
+            <view class="form-card-body form-radio-body">
+              <van-radio-group value="{{ form.windowTypes[0] }}" bind:change="onWindowTypesChange">
+                <van-radio name="{{ 0 }}" custom-class="radio-item">无窗</van-radio>
+                <van-radio name="{{ 1 }}" custom-class="radio-item">内窗</van-radio>
+                <van-radio name="{{ 2 }}" custom-class="radio-item">外窗</van-radio>
               </van-radio-group>
             </view>
           </view>

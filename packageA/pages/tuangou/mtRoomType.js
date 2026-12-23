@@ -6,9 +6,16 @@ Page({
 
   data: {
     storeId: '',
+    // 门店已锁定的同步方式：'' 未同步（两种都可选）| type 按房型 | room 按房间
+    storeSyncMode: '',
+    showTypeTab: true,
+    showRoomTab: true,
+    // 首屏加载中：同步方式判定完成前用骨架占位，避免两个 TAB 先闪现再消失
+    firstLoading: true,
     activeTab: '', // 当前展开的 TAB：'' 全部收起 | 'type' 按房间类型 | 'room' 按具体房间
     list: [], // TAB1：按房间类型维度
     roomList: [], // TAB2：按具体房间维度（由 list 拍平）
+    pkgRoomNames: {}, // 套餐里保存过的房间展示名称：roomId -> name（再次同步时回填）
     mainColor: app.globalData.mainColor || '#5AAB6E',
 
     // 同步弹窗
@@ -25,6 +32,7 @@ Page({
       space: '',
       hasWindow: '',
       hasIndependentWashRoom: '',
+      windowTypes: [],
       tableAndChairInformation: '',
       tableAndChairInformationCustom: '',
       // 自助KTV
@@ -48,21 +56,61 @@ Page({
   onLoad(options) {
     this.setData({
       storeId: options.storeId || ''
-    });
+    }, function() {
+      // 进页面先拉一次数据：同步方式决定两个 TAB 显示哪个，不先拉会导致首屏入口不准
+      this.getMtRoomList(null, true);
+      // 预加载套餐里保存过的房间名称，保证打开同步弹窗时能直接回填
+      this.loadPkgRoomNames();
+    }.bind(this));
+  },
+
+  // 读取套餐里已保存的房间展示名称（room_type_ids 中的 R<房间ID>#<名称>），用于同步弹窗回填
+  loadPkgRoomNames() {
+    var that = this;
+    if (!that.data.storeId || that._pkgNamesLoaded) return;
+    that._pkgNamesLoaded = true;
+    http.request(
+      '/member/tuangou/getYudingPkgList',
+      '1',
+      'post',
+      { storeId: that.data.storeId },
+      app.globalData.userDatatoken.accessToken,
+      '',
+      function success(info) {
+        if (info.code != 0) {
+          that._pkgNamesLoaded = false;
+          return;
+        }
+        var map = {};
+        (info.data || []).forEach(function(pkg) {
+          String(pkg.roomTypeIds || '').split(',').forEach(function(t) {
+            var s = t.trim();
+            if (s.charAt(0) !== 'R') return;
+            var idx = s.indexOf('-');
+            if (idx === -1) return;
+            var roomId = s.substring(1, idx);
+            var name = s.substring(idx + 1);
+            if (roomId && name && !map[roomId]) map[roomId] = name;
+          });
+        });
+        that.setData({ pkgRoomNames: map });
+      },
+      function fail() {
+        that._pkgNamesLoaded = false;
+      }
+    );
   },
 
   onPullDownRefresh() {
-    if (this.data.activeTab) {
-      this.getMtRoomList();
-    }
-    wx.stopPullDownRefresh();
+    // 始终刷新，TAB 收起状态下也要能刷新同步方式
+    this.getMtRoomList(function() {
+      wx.stopPullDownRefresh();
+    });
   },
 
   // 顶部右侧刷新按钮
   onRefresh() {
-    if (this.data.activeTab) {
-      this.getMtRoomList();
-    }
+    this.getMtRoomList();
   },
 
   // ========== TAB 展开/收起（展开时调接口获取数据） ==========
@@ -79,27 +127,64 @@ Page({
   },
 
   // ========== 获取列表 ==========
-  getMtRoomList() {
+  // silent=true 时不显示 loading（进页面自动加载用）
+  getMtRoomList(cb, silent) {
     var that = this;
+    if (!that.data.storeId) {
+      that.setData({ firstLoading: false });
+      if (typeof cb === 'function') cb();
+      return;
+    }
     http.request(
       '/member/tuangou/getMtRoomList',
       '1',
       'post',
       { storeId: that.data.storeId },
       app.globalData.userDatatoken.accessToken,
-      '加载中',
+      silent ? '' : '加载中',
       function success(info) {
         if (info.code == 0) {
           var list = info.data || [];
+          // 同步方式以后端整店判定为准（美团返回的 roomTypeId 不等于房间ID，前端不能再据此推断），
+          // 后端未下发时回退到本地特征判断
+          list.forEach(function(roomType) {
+            roomType.syncMode = roomType.syncMode || that.getSyncMode(roomType);
+          });
+          // 门店只要还有任一已同步的包型/房间，就锁定同步方式，另一个入口隐藏
+          var modes = { type: false, room: false };
+          var hasSynced = false;
+          list.forEach(function(roomType) {
+            if (!roomType.roomList || roomType.roomList.length === 0) return;
+            hasSynced = true;
+            if (roomType.syncMode) modes[roomType.syncMode] = true;
+          });
+          var storeSyncMode = modes.room ? 'room' : (modes.type ? 'type' : '');
+          var showTypeTab = !hasSynced || storeSyncMode === 'type';
+          var showRoomTab = !hasSynced || storeSyncMode === 'room';
+          // 当前展开的 TAB 若已被隐藏则收起，避免页面出现空白区域
+          var activeTab = that.data.activeTab;
+          if ((activeTab === 'type' && !showTypeTab) || (activeTab === 'room' && !showRoomTab)) {
+            activeTab = '';
+          }
           that.setData({
             list: list,
-            roomList: that.buildRoomList(list)
+            roomList: that.buildRoomList(list),
+            storeSyncMode: storeSyncMode,
+            // 未同步时两个入口都展示，由用户首次选择；同步后只保留当前方式的入口
+            showTypeTab: showTypeTab,
+            showRoomTab: showRoomTab,
+            activeTab: activeTab,
+            firstLoading: false
+          }, function() {
+            if (typeof cb === 'function') cb();
           });
         } else {
+          that.setData({ firstLoading: false });
           wx.showModal({ content: info.msg || '获取列表失败', showCancel: false });
         }
       },
       function fail() {
+        that.setData({ firstLoading: false });
         wx.showToast({ title: '网络错误', icon: 'none' });
       }
     );
@@ -121,11 +206,14 @@ Page({
       var parentMode = that.getSyncMode(roomType);
       (roomType.roomInfoList || []).forEach(function(room) {
         var synced = !!syncedIdMap[String(room.roomId)];
+        // 「按具体房间」TAB 的每一项就是一个房间，提交时固定按房间维度；
+        // roomTypeId 用该房间在美团侧的真实包型ID（更新时原样回传），首次同步为 null
         result.push({
-          // 按具体房间同步：roomTypeId 直接用 roomId，roomTypeName 直接用 roomName
-          roomTypeId: room.roomId,
+          roomTypeId: room.mtRoomTypeId || null,
+          // 包型级美团包型ID：按包型同步时删除/更新以包型为粒度，房间行需要回退到它
+          parentRoomTypeId: roomType.roomTypeId,
           roomTypeStr: room.roomName,
-          roomTypeCode: roomType.roomTypeCode || (room.roomType != null ? String(room.roomType) : ''),
+          roomTypeCode: String(room.roomId),
           roomId: room.roomId,
           roomName: room.roomName,
           parentTypeName: roomType.roomTypeStr || '', // 所属包型中文名（TAB2 显示房间类型用）
@@ -142,47 +230,62 @@ Page({
   // 判断包型当前的同步方式：'' 未同步 | 'type' 按包型同步 | 'room' 按房间同步
   getSyncMode(roomType) {
     if (!roomType) return '';
+    // 后端按整店数据判定后下发的同步方式优先
+    if (roomType.syncMode) return roomType.syncMode;
     if (!roomType.roomList || roomType.roomList.length === 0) return '';
-    // 按房间同步时 roomTypeId 直接使用 roomId：roomTypeId 与包型下任一房间ID相同即为按房间同步
+    // 按房间同步时 roomTypeId 就是房间ID：需同时满足「属于该包型的本地房间」且「在美团已同步列表里」
+    // 这样即使房间ID恰好是 1~8，也不会和按包型同步混淆
     if (roomType.roomTypeId != null) {
       var roomIds = (roomType.roomInfoList || []).map(function(r) { return String(r.roomId); });
-      if (roomIds.indexOf(String(roomType.roomTypeId)) > -1) return 'room';
+      var syncedIds = (roomType.roomList || []).map(function(x) { return String(x); });
+      var idStr = String(roomType.roomTypeId);
+      if (roomIds.indexOf(idStr) > -1 && syncedIds.indexOf(idStr) > -1) return 'room';
     }
     return 'type';
   },
 
-  // 统计门店范围内已使用的同步方式
-  getStoreSyncModes() {
-    var that = this;
-    var modes = { type: false, room: false };
-    (that.data.list || []).forEach(function(roomType) {
-      var mode = that.getSyncMode(roomType);
-      if (mode) modes[mode] = true;
-    });
-    return modes;
-  },
-
-  // 提交时检测：按包型同步与按房间同步只能二选一；返回 '' 放行，否则返回冲突提示
+  // 提交时校验：门店已锁定同步方式后，只能继续沿用，不能混用
   checkSyncModeConflict(item) {
     if (!item) return '';
     // 拍平后的房间项带有 roomId，属于按房间同步提交；原始包型项属于按包型同步提交
-    var isRoom = item.roomId != null;
-    var submitMode = isRoom ? 'room' : 'type';
-    var ownMode = isRoom ? (item.parentMode || '') : this.getSyncMode(item);
-    // 同一种方式（首次同步或更新）直接放行
-    if (ownMode === submitMode) return '';
-    var modes = this.getStoreSyncModes();
-    if (submitMode === 'room' && modes.type) {
-      return '门店已有包型使用了「按包型同步」，按包型同步与按房间同步只能二选一，不能混用。';
-    }
-    if (submitMode === 'type' && modes.room) {
-      return '门店已有房间使用了「按房间同步」，按包型同步与按房间同步只能二选一，不能混用。';
-    }
-    return '';
+    var submitMode = item.roomId != null ? 'room' : 'type';
+    var storeMode = this.data.storeSyncMode || '';
+    if (!storeMode || storeMode === submitMode) return '';
+    return storeMode === 'room'
+      ? '该门店已按具体房间同步，只能继续按房间同步，不能切换为按房型同步。'
+      : '该门店已按房型同步，只能继续按房型同步，不能切换为按房间同步。';
   },
 
   // ========== 打开同步弹窗 ==========
+  // 若门店已用另一种方式同步，先提示切换（会清除旧同步），确认后再打开弹窗
   openSyncDialog(e) {
+    var that = this;
+    var item = null;
+    if (e && e.currentTarget) {
+      item = e.currentTarget.dataset.item;
+    }
+    if (!item) {
+      that.openSyncDialogNow(e);
+      return;
+    }
+    // 包型 TAB 的 item 没有 roomId，提交目标固定为「按房型」
+    var targetMode = item.roomId != null ? 'room' : 'type';
+    var storeMode = that.data.storeSyncMode || '';
+    // 已同步过的门店只能沿用同一种方式，另一种入口已隐藏，这里再兜一层提示
+    if (storeMode && storeMode !== targetMode) {
+      wx.showModal({
+        title: '提示',
+        content: storeMode === 'room'
+          ? '该门店已按具体房间同步，只能继续按房间同步。'
+          : '该门店已按房型同步，只能继续按房型同步。',
+        showCancel: false
+      });
+      return;
+    }
+    that.openSyncDialogNow(e);
+  },
+
+  openSyncDialogNow(e) {
     var item = null;
     if (e && e.currentTarget) {
       item = e.currentTarget.dataset.item;
@@ -200,11 +303,13 @@ Page({
     }
 
     var initialForm = {
+      roomTypeName: '',
       roomClass: '',
       roomTypeImageUrlList: [],
       space: '',
       hasWindow: '',
       hasIndependentWashRoom: '',
+      windowTypes: [],
       tableAndChairInformation: '',
       minCount: '',
       maxCount: '',
@@ -229,11 +334,15 @@ Page({
       var facilities = [];
       try { facilities = JSON.parse(cf.roomFacilities) || []; } catch (err) { facilities = []; }
       initialForm = {
-        roomClass: cf.roomClass || '',
+        // 业态必须本次重新选择：缓存里可能是上一个包型的业态，套用会导致美团报 no attribute found
+        roomClass: '',
         roomTypeImageUrlList: imageUrls,
         space: cf.space || '',
         hasWindow: cf.hasWindow || '',
         hasIndependentWashRoom: cf.hasIndependentWashRoom || '',
+        // 单选：统一转成数字，保证与 radio 的 name（number）严格相等才能回显
+        windowTypes: (cf.windowTypes || []).map(function(v) { return parseInt(v); })
+          .filter(function(v) { return !isNaN(v); }).slice(0, 1),
         tableAndChairInformation: cf.tableAndChairInformation || '',
         tableAndChairInformationCustom: cf.tableAndChairInformationCustom || '',
         minCount: cf.minCount || '',
@@ -250,6 +359,17 @@ Page({
         fHasWIFI: facilities.indexOf('WIFI') > -1,
         fHasCustom: facilities.indexOf('自定义') > -1
       };
+    }
+
+    // 按房间同步：房间名称默认取上次保存的名称，没有则用原房间名（必须符合美团命名规则）
+    if (item && item.roomId) {
+      if (!initialForm.roomTypeName) {
+        initialForm.roomTypeName = this.data.pkgRoomNames[String(item.roomId)] || item.roomName || '';
+      }
+      this.loadPkgRoomNames();
+    } else {
+      // 按包型同步：名称沿用包型名，不允许修改
+      initialForm.roomTypeName = '';
     }
 
     this.setData({
@@ -276,11 +396,13 @@ Page({
     var cache = {
       storeId: this.data.storeId,
       form: {
-        roomClass: f.roomClass,
+        // 业态不缓存，避免把上一个包型的棋牌/KTV 业态套到当前包型
+        roomClass: '',
         roomTypeImageUrlList: f.roomTypeImageUrlList.map(function(img) { return img.url; }),
         space: f.space,
         hasWindow: f.hasWindow,
         hasIndependentWashRoom: f.hasIndependentWashRoom,
+        windowTypes: f.windowTypes || [],
         tableAndChairInformation: cachedChair,
         tableAndChairInformationCustom: f.tableAndChairInformationCustom,
         minCount: f.minCount,
@@ -343,7 +465,13 @@ Page({
   },
 
   onSpaceChange(e) { this.setData({ 'form.space': e.detail }, function() { this.persistFormCache(); }.bind(this)); },
+  onRoomTypeNameChange(e) { this.setData({ 'form.roomTypeName': e.detail }, function() { this.persistFormCache(); }.bind(this)); },
   onHasWindowChange(e) { this.setData({ 'form.hasWindow': e.detail }, function() { this.persistFormCache(); }.bind(this)); },
+  onWindowTypesChange(e) {
+    // 单选：0-无窗 1-内窗 2-外窗；仍按数组保存，兼容后端 List<Integer> 与历史缓存
+    var value = parseInt(e.detail);
+    this.setData({ 'form.windowTypes': isNaN(value) ? [] : [value] }, function() { this.persistFormCache(); }.bind(this));
+  },
   onHasWashRoomChange(e) { this.setData({ 'form.hasIndependentWashRoom': e.detail }, function() { this.persistFormCache(); }.bind(this)); },
   onTableAndChairChange(e) { this.setData({ 'form.tableAndChairInformation': e.detail }, function() { this.persistFormCache(); }.bind(this)); },
   onTableAndChairCustomChange(e) { this.setData({ 'form.tableAndChairInformationCustom': e.detail }, function() { this.persistFormCache(); }.bind(this)); },
@@ -520,6 +648,33 @@ Page({
       }
     }
 
+    // 棋牌室：窗户类型（仅小程序端必填，接口不校验，兼容旧版本小程序）
+    if (f.roomClass === '0') {
+      if (!f.windowTypes || !Array.isArray(f.windowTypes) || f.windowTypes.length === 0) {
+        wx.showToast({ title: '请选择窗户类型', icon: 'none' });
+        return;
+      }
+    }
+
+    // 按房间同步：校验自定义房间名称（美团规则：非空、仅汉字/英文/数字、不超过20字）
+    var isRoomSync = !!(item && item.roomId);
+    var customRoomName = '';
+    if (isRoomSync) {
+      customRoomName = (f.roomTypeName || '').trim();
+      if (!customRoomName) {
+        wx.showToast({ title: '请输入房间名称', icon: 'none' });
+        return;
+      }
+      if (customRoomName.length > 20) {
+        wx.showToast({ title: '房间名称最多20个字符', icon: 'none' });
+        return;
+      }
+      if (!/^[\u4e00-\u9fa5A-Za-z0-9]+$/.test(customRoomName)) {
+        wx.showToast({ title: '房间名称仅支持汉字、英文、数字', icon: 'none' });
+        return;
+      }
+    }
+
     this.setData({ confirmLoading: true });
 
     // 构造 properties
@@ -554,6 +709,18 @@ Page({
       properties.push({ attrName: 'roomFacilities', attrValue: JSON.stringify(facilitiesList) });
     }
 
+    // 业态属性自检：属性集合必须与所选业态匹配，否则美团会报 "no attribute found for key: xxx"
+    var propertyNames = properties.map(function(p) { return p.attrName; });
+    var requiredNames = f.roomClass === '2'
+      ? ['minCount', 'maxCount', 'screenConfig', 'audioEquipment', 'roomFacilities']
+      : ['space', 'hasWindow', 'hasIndependentWashRoom', 'tableAndChairInformation'];
+    var missingNames = requiredNames.filter(function(name) { return propertyNames.indexOf(name) === -1; });
+    if (missingNames.length) {
+      this.setData({ confirmLoading: false });
+      wx.showToast({ title: '缺少必填属性：' + missingNames.join('、'), icon: 'none' });
+      return;
+    }
+
     // 头图 URL 列表
     var imageUrls = f.roomTypeImageUrlList.map(function(img) { return img.url; });
 
@@ -576,13 +743,17 @@ Page({
 
     var reqData = {
       storeId: that.data.storeId,
+      // 是否按房间维度同步：中间层据此决定 roomTypeCode 是否需要与房间编码对齐
+      roomLevel: !!isRoomSync,
       roomInfoList: [{
         roomTypeId: (item && item.roomTypeId) ? item.roomTypeId : null,
         roomClass: parseInt(f.roomClass),
         roomTypeCode: (item && item.roomTypeCode) ? item.roomTypeCode : '',
-        roomTypeName: (item && item.roomTypeStr) ? item.roomTypeStr : '',
+        roomTypeName: isRoomSync ? customRoomName : ((item && item.roomTypeStr) ? item.roomTypeStr : ''),
         roomTypeImageUrlList: imageUrls,
         properties: properties,
+        // 窗户类型：0-无窗 1-内窗 2-外窗（美团棋牌必填）
+        windowTypes: f.windowTypes || [],
         roomList: roomList
       }]
     };
@@ -618,43 +789,73 @@ Page({
     var that = this;
     var item = e.currentTarget.dataset.item;
     var isRoom = e.currentTarget.dataset.from === 'room';
+    // 是否按房间维度删除（决定删除文案）：按房间同步时一个本地包型对应多个美团包型
+    var roomLevel = item.roomId != null
+      ? (item.parentMode === 'room')
+      : (that.getSyncMode(item) === 'room');
+    // 待删除的美团包型ID：包型维度用 roomTypeId；房间维度用每间房的美团包型ID，并去重
+    var ids = [];
+    if (item.roomTypeId) ids.push(item.roomTypeId);
+    if (roomLevel && item.roomInfoList) {
+      item.roomInfoList.forEach(function(room) {
+        if (room.mtRoomTypeId && ids.indexOf(room.mtRoomTypeId) === -1) ids.push(room.mtRoomTypeId);
+      });
+    }
+    // 按包型同步时从「按具体房间」删除：美团侧只有包型粒度，回退到包型级美团ID
+    if (!ids.length && item.parentRoomTypeId) ids.push(item.parentRoomTypeId);
+
+    var contentText = roomLevel
+      ? (isRoom
+        ? '确定要删除房间「' + (item.roomName || '') + '」与美团的同步关联吗？'
+        : '确定要删除该包型下所有已同步房间（共' + ids.length + '间）与美团的同步关联吗？')
+      : '确定要删除包型「' + (item.roomTypeStr || '') + '」与美团的同步关联吗？删除后其已同步的房间将解除关联。';
 
     wx.showModal({
       title: '删除确认',
-      content: isRoom
-        ? '确定要删除房间「' + (item.roomName || '') + '」与美团的同步关联吗？'
-        : '确定要删除包型「' + (item.roomTypeStr || '') + '」与美团的同步关联吗？删除后其已同步的房间将解除关联。',
+      content: contentText,
       confirmText: '删除',
       cancelText: '取消',
       success(res) {
         if (res.confirm) {
-          http.request(
-            '/member/tuangou/deleteMtRoomType',
-            '1',
-            'post',
-            {
-              storeId: that.data.storeId,
-              roomTypeId: item.roomTypeId
-            },
-            app.globalData.userDatatoken.accessToken,
-            '删除中...',
-            function success(info) {
-              if (info.code == 0) {
-                wx.showToast({ title: '删除成功', icon: 'success' });
-                setTimeout(function() {
-                  that.getMtRoomList();
-                }, 1500);
-              } else {
-                wx.showModal({ content: info.msg || '删除失败', showCancel: false });
-              }
-            },
-            function fail() {
-              wx.showToast({ title: '网络错误', icon: 'none' });
-            }
-          );
+          that.deleteRooms(ids, 0, roomLevel);
         }
       }
     });
+  },
+
+  // 串行删除：按房间同步时一个包型下有多间房，需逐间调用删除接口
+  deleteRooms(ids, index, roomLevel) {
+    var that = this;
+    if (!ids || index >= ids.length) {
+      wx.showToast({ title: '删除成功', icon: 'success' });
+      setTimeout(function() {
+        that.getMtRoomList();
+      }, 1500);
+      return;
+    }
+    http.request(
+      '/member/tuangou/deleteMtRoomType',
+      '1',
+      'post',
+      {
+        storeId: that.data.storeId,
+        roomTypeId: ids[index]
+      },
+      app.globalData.userDatatoken.accessToken,
+      index === 0 ? '删除中...' : '',
+      function success(info) {
+        if (info.code != 0) {
+          wx.showModal({ content: info.msg || '删除失败', showCancel: false });
+          that.getMtRoomList();
+          return;
+        }
+        that.deleteRooms(ids, index + 1, roomLevel);
+      },
+      function fail() {
+        wx.showToast({ title: '网络错误', icon: 'none' });
+        that.getMtRoomList();
+      }
+    );
   },
 
 });

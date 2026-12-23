@@ -159,6 +159,11 @@
           <iconfont name="meituan" size="28"></iconfont>
           <text>美团预定</text>
         </navigator>
+        <view class="item" bindtap="onDouyinBooking">
+          <iconfont name="douyin" size="28"></iconfont>
+          <text>抖音预定</text>
+        </view>
+      
         <navigator class="item" url="/packageA/pages/verifyRecord/verifyRecord?storeId={{storeId}}">
           <iconfont name="dingdan1" size="28"></iconfont>
           <text>验券记录</text>

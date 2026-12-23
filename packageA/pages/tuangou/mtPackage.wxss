@@ -555,3 +555,83 @@
 .foot-confirm.is-loading {
   background: #8E8E93;
 }
+
+/* ============================================================
+   同步超值套餐
+   ============================================================ */
+.great-value-entry {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  background: linear-gradient(135deg, #FFF3E0 0%, #FFFFFF 62%);
+  border: 2rpx solid #FFD08A;
+  border-radius: 18rpx;
+  padding: 26rpx 24rpx;
+  margin: 0 16rpx 16rpx;
+  box-shadow: 0 4rpx 16rpx rgba(255, 149, 0, 0.12);
+}
+
+.great-value-entry:active { opacity: 0.75; }
+
+.great-value-entry-icon {
+  flex-shrink: 0;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  background: linear-gradient(135deg, #FFB13D 0%, #FF9500 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.great-value-entry-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.great-value-entry-text {
+  font-size: 34rpx;
+  font-weight: 800;
+  color: #1C1C1E;
+  letter-spacing: 0.5rpx;
+}
+
+.great-value-entry-hint {
+  font-size: 24rpx;
+  color: #A05A00;
+  line-height: 1.4;
+}
+
+.gv-body {
+  padding: 8rpx 16rpx 16rpx;
+}
+
+.gv-input-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 0 16rpx;
+  margin-bottom: 12rpx;
+}
+
+.gv-input-row:last-child { margin-bottom: 0; }
+
+.gv-input-index {
+  width: 40rpx;
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: #8E8E93;
+  text-align: center;
+}
+
+.gv-input {
+  flex: 1;
+  height: 80rpx;
+  padding: 0 20rpx;
+  background: #F2F2F7;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  color: #1C1C1E;
+}

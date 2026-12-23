@@ -56,6 +56,42 @@
   margin-bottom: 26rpx;
 }
 
+/* ========== 首屏骨架与过渡 ========== */
+.tab-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 26rpx;
+}
+
+.tab-skeleton-card {
+  height: 150rpx;
+  border-radius: 18rpx;
+  background: linear-gradient(90deg, #eaeff0 25%, #f6faf9 37%, #eaeff0 63%);
+  background-size: 400% 100%;
+  animation: tabSkeletonShine 1.2s ease infinite;
+}
+
+@keyframes tabSkeletonShine {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* 内容出现时轻微上浮淡入，避免判定同步方式后布局突变 */
+.fade-in {
+  animation: tabFadeIn 0.24s ease-out both;
+}
+
+@keyframes tabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(14rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .sync-tab-header {
   background: #ffffff;
   border-radius: 18rpx;
@@ -429,6 +465,13 @@
 .form-card-extra {
   margin-left: auto;
   font-size: 22rpx;
+  color: #9aa69d;
+}
+
+.form-tip {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  line-height: 34rpx;
   color: #9aa69d;
 }
 

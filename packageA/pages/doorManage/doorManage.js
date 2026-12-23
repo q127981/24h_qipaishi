@@ -90,6 +90,15 @@ Page({
 
   },
   //到登录界面
+  // 抖音预定：功能接入中，先给用户明确提示
+  onDouyinBooking: function () {
+    wx.showToast({
+      title: '正在接入中，敬请期待~',
+      icon: 'none',
+      duration: 2000
+    });
+  },
+
   gotologin() {
     wx.navigateTo({
       url: '../login/login',
