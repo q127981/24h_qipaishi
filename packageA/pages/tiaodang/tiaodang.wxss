@@ -10,246 +10,119 @@ page {
   background: #F5F6F7;
 }
 
-/* 顶部房间信息 */
-.header {
-  flex-shrink: 0;
-  margin: 20rpx 24rpx 0;
-  padding: 22rpx 24rpx;
-  border-radius: 20rpx;
-  background: #FFFFFF;
-  box-shadow: 0 8rpx 24rpx rgba(31, 41, 36, 0.05);
-}
-
-.header-top {
-  display: flex;
-  align-items: center;
-}
-
-.room-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.room-name {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #1F2A23;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.store-name {
-  margin-top: 6rpx;
-  font-size: 22rpx;
-  color: #98A09A;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.play-badge {
-  flex-shrink: 0;
-  margin-left: 16rpx;
-  padding: 8rpx 18rpx;
-  border-radius: 14rpx;
-  background: #EDF8F0;
-  text-align: center;
-}
-
-.play-name {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #3F8F55;
-  line-height: 1.2;
-}
-
-.play-brand {
-  margin-top: 2rpx;
-  font-size: 19rpx;
-  color: #7FAE8C;
-  line-height: 1.2;
-}
-
-/* 方数：横向圆角卡片 */
-.sides-bar {
-  flex-shrink: 0;
-  display: flex;
-  margin: 20rpx 24rpx 0;
-}
-
-.side-item {
-  flex: 1;
-  margin-right: 14rpx;
-  padding: 20rpx 0 18rpx;
-  border-radius: 24rpx;
-  background: #FFFFFF;
-  border: 2rpx solid #E6EEE8;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-}
-
-.side-item:last-child {
-  margin-right: 0;
-}
-
-.side-item.on {
-  background: linear-gradient(145deg, #6FBF83 0%, #3F8F55 100%);
-  border-color: transparent;
-  box-shadow: 0 10rpx 22rpx rgba(90, 171, 110, 0.3);
-}
-
-.side-label {
-  font-size: 30rpx;
-  color: #3A4B40;
-  line-height: 1.2;
-}
-
-.side-item.on .side-label {
-  color: #FFFFFF;
-  font-weight: 600;
-}
-
-.side-count {
-  margin-top: 8rpx;
-  font-size: 22rpx;
-  color: #95A39A;
-  line-height: 1.2;
-}
-
-.side-item.on .side-count {
-  color: rgba(255, 255, 255, 0.88);
-}
-
 .content {
   flex: 1;
   height: 0;
   box-sizing: border-box;
-  padding: 4rpx 24rpx 190rpx;
+  padding: 18rpx 20rpx 200rpx;
 }
 
-.content-head {
+.section-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 16rpx 4rpx;
+  padding: 0 2rpx 14rpx;
 }
 
-.content-title {
+.section-title {
   font-size: 28rpx;
   font-weight: 600;
   color: #1F2A23;
 }
 
-.content-count {
-  font-size: 21rpx;
+.section-tip {
+  font-size: 22rpx;
   color: #9AA29C;
 }
 
-/* 玩法卡片 */
-.plan-card {
-  position: relative;
-  margin-bottom: 16rpx;
-  padding: 22rpx 76rpx 22rpx 24rpx;
-  border-radius: 20rpx;
-  border: 2rpx solid transparent;
-  background: #FFFFFF;
-  box-shadow: 0 6rpx 18rpx rgba(31, 41, 36, 0.05);
-}
-
-.plan-card.on {
-  border-color: #5AAB6E;
-  box-shadow: 0 10rpx 24rpx rgba(90, 171, 110, 0.16);
-}
-
-.plan-title {
+/* 档位网格：4 列卡片 */
+.gear-grid {
   display: flex;
-  align-items: baseline;
-  font-size: 34rpx;
-  font-weight: 600;
-  color: #1F2A23;
-  line-height: 1.2;
+  flex-wrap: wrap;
 }
 
-.plan-unit {
+.gear-cell {
+  position: relative;
+  width: calc((100% - 30rpx) / 4);
+  margin: 0 10rpx 12rpx 0;
+  box-sizing: border-box;
+  padding: 22rpx 4rpx 18rpx;
+  border-radius: 16rpx;
+  border: 2rpx solid #FFFFFF;
+  background: #FFFFFF;
+  text-align: center;
+  box-shadow: 0 4rpx 12rpx rgba(31, 41, 36, 0.05);
+  transition: all 0.15s ease;
+}
+
+.gear-cell:nth-child(4n) {
+  margin-right: 0;
+}
+
+.gear-cell.on {
+  border-color: #5AAB6E;
+  background: #EDF8F0;
+  box-shadow: 0 8rpx 18rpx rgba(90, 171, 110, 0.22);
+}
+
+/* 选中角标 */
+.gear-badge {
+  position: absolute;
+  top: -2rpx;
+  right: -2rpx;
+  width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  border-radius: 0 16rpx 0 16rpx;
+  background: #3F8F55;
+  color: #FFFFFF;
+  font-size: 20rpx;
+  text-align: center;
+}
+
+.gear-gate {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #1F2A23;
+  line-height: 1.1;
+}
+
+.gear-unit {
   margin-left: 2rpx;
   font-size: 22rpx;
-  font-weight: 400;
+  font-weight: 500;
   color: #6B756E;
 }
 
-.plan-gate {
-  margin-left: 12rpx;
-  padding: 2rpx 10rpx;
-  border-radius: 6rpx;
-  background: #F4F5F4;
-  color: #7A837D;
-  font-size: 20rpx;
-  font-weight: 400;
-  line-height: 1.5;
+.gear-cards {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #6B756E;
+  line-height: 1.2;
 }
 
-.plan-card.on .plan-gate {
-  background: #EDF8F0;
-  color: #3F8F55;
-}
-
-.plan-row {
-  display: flex;
-  margin-top: 12rpx;
-  font-size: 25rpx;
-  line-height: 1.35;
-}
-
-.row-label {
-  flex-shrink: 0;
-  width: 72rpx;
-  color: #9AA29C;
-}
-
-.row-value {
-  flex: 1;
-  min-width: 0;
-  color: #4A554E;
-  word-break: break-all;
-}
-
-.check {
-  position: absolute;
-  top: 26rpx;
-  right: 24rpx;
-  width: 40rpx;
-  height: 40rpx;
-  box-sizing: border-box;
-  border: 2rpx solid #D6D6D6;
-  border-radius: 50%;
-}
-
-.plan-card.on .check {
-  border-color: #5AAB6E;
-  background: #5AAB6E;
-}
-
-.plan-card.on .check::after {
-  content: '';
-  position: absolute;
-  left: 12rpx;
-  top: 5rpx;
-  width: 12rpx;
-  height: 22rpx;
-  border-right: 4rpx solid #FFFFFF;
-  border-bottom: 4rpx solid #FFFFFF;
-  transform: rotate(45deg);
+.gear-cell.on .gear-gate,
+.gear-cell.on .gear-unit,
+.gear-cell.on .gear-cards {
+  color: #35804A;
 }
 
 .empty {
-  padding: 80rpx 0;
+  padding: 90rpx 0;
   text-align: center;
   font-size: 24rpx;
   color: #A7B3AB;
+}
+
+/* 调档须知：一行紧凑提示 */
+.safety-tip {
+  margin-top: 10rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #FFF8E6;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: #A97C12;
 }
 
 /* 底部确认 */
@@ -258,20 +131,27 @@ page {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 16rpx 24rpx;
-  padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
+  padding: 10rpx 20rpx;
+  padding-bottom: calc(10rpx + env(safe-area-inset-bottom));
   background: #FFFFFF;
-  box-shadow: 0 -6rpx 20rpx rgba(31, 41, 36, 0.05);
+  box-shadow: 0 -6rpx 20rpx rgba(31, 41, 36, 0.06);
+}
+
+.footer-selected {
+  padding-bottom: 8rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: #6B756E;
 }
 
 .confirm-btn {
-  height: 88rpx;
-  line-height: 88rpx;
+  height: 84rpx;
+  line-height: 84rpx;
   text-align: center;
-  border-radius: 44rpx;
+  border-radius: 42rpx;
   background: linear-gradient(135deg, #66BA7B 0%, #3F8F55 100%);
   color: #FFFFFF;
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 600;
   letter-spacing: 2rpx;
 }

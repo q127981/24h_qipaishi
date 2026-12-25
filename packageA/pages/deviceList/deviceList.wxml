@@ -57,6 +57,7 @@
             <view class="btn" wx:if="{{item.type==1||item.type==2||item.type==4||item.type==7||item.type==8||item.type==9||item.type==13}}" bind:tap="deviceOpen" data-id="{{item.deviceId}}">打开</view>
             <view class="btn" wx:if="{{item.type==1||item.type==2||item.type==4||item.type==7||item.type==8||item.type==9||item.type==13}}" bind:tap="deviceClose" data-id="{{item.deviceId}}">关闭</view>
             <view class="btn" wx:if="{{item.type==19}}" bind:tap="openGearConfig" data-id="{{item.deviceId}}">档位配置</view>
+            <view class="btn" wx:if="{{item.type==19}}" bind:tap="refreshGearConfig" data-id="{{item.deviceId}}">刷新</view>
           </view>
           <text class="del" bindtap="delDevice" data-id="{{item.deviceId}}">删除</text>
         </view>
@@ -198,20 +199,39 @@
         bind:tap="selectGearTab"
       >
         <view class="gear-tab-name">{{item.name}}</view>
-        <view class="gear-tab-brand">{{item.brand}} · {{item.gearCount}}档</view>
-        <view class="gear-tab-cur" wx:if="{{item.type === gearCurrentType}}">当前使用</view>
+        <view class="gear-tab-cur" wx:if="{{item.type === gearCurrentType}}">当前</view>
       </view>
     </view>
-    <scroll-view scroll-y class="gear-scroll">
+    <scroll-view scroll-y class="gear-scroll" wx:if="{{!gearIsCustom}}">
       <view class="gear-config-head">
         <text class="gc-gate">档位</text>
         <text class="gc-cards">张数</text>
-        <text class="gc-stacks">每方墩数</text>
       </view>
       <view class="gear-config-row" wx:for="{{gearGrid}}" wx:key="gate">
         <text class="gc-gate">{{item.gate}}档</text>
         <text class="gc-cards">{{item.cards}}张</text>
-        <text class="gc-stacks">{{item.stackText}}</text>
+      </view>
+    </scroll-view>
+    <scroll-view scroll-y class="gear-scroll gear-custom-scroll" wx:else>
+      <view class="gear-custom-tip">请填写每个档位对应的牌数，共40档。提示：如果主板不支持40档，40档填0即可。</view>
+      <view class="gear-scan-bar">
+        <button class="gear-scan-btn" bindtap="scanGearQrcode">扫码填充</button>
+      </view>
+      <view class="gear-custom-grid">
+        <view class="gear-custom-cell" wx:for="{{gearCustomList}}" wx:key="gate">
+          <text class="gcc-gate">{{item.gate}}档</text>
+          <input
+            class="gcc-input"
+            type="number"
+            maxlength="3"
+            placeholder="0"
+            placeholder-class="gcc-ph"
+            value="{{item.cards}}"
+            data-index="{{index}}"
+            bindinput="onCustomCardsInput"
+          />
+          <text class="gcc-unit">张</text>
+        </view>
       </view>
     </scroll-view>
     <view class="btns">

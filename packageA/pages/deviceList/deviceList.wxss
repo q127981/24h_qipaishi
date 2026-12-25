@@ -455,29 +455,29 @@ page {
 
 /* 智能调档模块：档位配置 */
 .gear-modal {
-  width: 90%;
+  width: 92%;
   padding: 10rpx 20rpx 24rpx;
 }
 
 .gear-tip {
   margin: -20rpx 10rpx 20rpx;
-  font-size: 22rpx;
-  color: #8A9990;
+  font-size: 27rpx;
+  color: #4F6457;
   text-align: left;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .gear-tabs {
   display: flex;
-  margin: 0 -6rpx 16rpx;
+  margin: 0 -6rpx 18rpx;
 }
 
 .gear-tab {
   position: relative;
   flex: 1;
   margin: 0 6rpx;
-  padding: 14rpx 6rpx;
-  border-radius: 16rpx;
+  padding: 20rpx 6rpx;
+  border-radius: 18rpx;
   background: #F2F6F3;
   border: 2rpx solid #E6EEE8;
   box-sizing: border-box;
@@ -489,36 +489,31 @@ page {
 }
 
 .gear-tab-name {
-  font-size: 26rpx;
+  font-size: 31rpx;
   font-weight: 600;
   color: #2F7A47;
 }
 
-.gear-tab-brand {
-  margin-top: 4rpx;
-  font-size: 19rpx;
-  color: #8A9990;
-}
-
 .gear-tab-cur {
   position: absolute;
-  top: -2rpx;
-  right: -2rpx;
-  padding: 2rpx 8rpx;
-  border-radius: 0 14rpx 0 12rpx;
+  top: -12rpx;
+  right: -6rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
   background: #F2A24B;
+  border: 2rpx solid #FFFFFF;
   color: #FFFFFF;
-  font-size: 16rpx;
-  line-height: 1.5;
+  font-size: 18rpx;
+  line-height: 1.4;
+  box-sizing: border-box;
 }
 
-.gear-tab.on .gear-tab-name,
-.gear-tab.on .gear-tab-brand {
+.gear-tab.on .gear-tab-name {
   color: #FFFFFF;
 }
 
 .gear-scroll {
-  height: 620rpx;
+  height: 680rpx;
   border-radius: 16rpx;
   background: #F7FAF8;
   border: 1rpx solid #EAF1EC;
@@ -528,8 +523,8 @@ page {
 .gear-config-row {
   display: flex;
   align-items: center;
-  padding: 12rpx 20rpx;
-  font-size: 23rpx;
+  padding: 18rpx 24rpx;
+  font-size: 30rpx;
 }
 
 .gear-config-head {
@@ -542,7 +537,7 @@ page {
 }
 
 .gear-config-row {
-  color: #3A4B40;
+  color: #2F3E34;
   border-bottom: 1rpx solid #EEF4EF;
 }
 
@@ -551,19 +546,109 @@ page {
 }
 
 .gc-gate {
-  width: 22%;
+  width: 50%;
   text-align: left;
+  font-weight: 600;
 }
 
 .gc-cards {
-  width: 26%;
+  flex: 1;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* 自定义玩法：40档牌数填写 */
+.gear-custom-scroll {
+  padding: 0 16rpx 16rpx;
+  box-sizing: border-box;
+}
+
+.gear-custom-tip {
+  padding: 20rpx 8rpx 12rpx;
+  font-size: 26rpx;
+  line-height: 1.5;
+  color: #4F6457;
   text-align: left;
 }
 
-.gc-stacks {
+/* 扫码填充档位表 */
+.gear-scan-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 8rpx 24rpx;
+}
+
+.gear-scan-btn {
+  width: 460rpx;
+  height: 88rpx;
+  margin: 0;
+  padding: 0;
+  line-height: 88rpx;
+  font-size: 32rpx;
+  font-weight: 500;
+  color: #3F8F55;
+  background: #EDF8F0;
+  border: 2rpx solid #5AAB6E;
+  border-radius: 44rpx;
+  box-sizing: border-box;
+}
+
+.gear-scan-btn::after {
+  border: none;
+}
+
+.gear-custom-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: 20rpx;
+}
+
+.gear-custom-cell {
+  display: flex;
+  align-items: center;
+  width: calc(50% - 8rpx);
+  box-sizing: border-box;
+  margin-top: 14rpx;
+  padding: 10rpx 12rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #E6EEE8;
+  border-radius: 14rpx;
+}
+
+.gcc-gate {
+  flex-shrink: 0;
+  width: 72rpx;
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #2F7A47;
+  text-align: left;
+}
+
+.gcc-input {
   flex: 1;
-  text-align: right;
-  color: #7C8C82;
+  min-width: 0;
+  height: 60rpx;
+  line-height: 60rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #2F3E34;
+  text-align: center;
+  background: #F4F8F5;
+  border-radius: 10rpx;
+}
+
+.gcc-ph {
+  color: #B8C6BC;
+  font-weight: 400;
+}
+
+.gcc-unit {
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  font-size: 26rpx;
+  color: #5E7365;
 }
 
 

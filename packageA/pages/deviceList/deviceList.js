@@ -58,6 +58,9 @@ Page({
     gearGrid: [],
     gearCurrentType: 0,
     gearSaving: false,
+    gearRefreshing: false,
+    gearIsCustom: false,
+    gearCustomList: [],
   },
 
   /**
@@ -1028,6 +1031,16 @@ Page({
   },
 
   // ===== 智能调档模块：档位玩法配置 =====
+  // 构造自定义档位的 40 档编辑列表
+  buildGearCustomList(cards) {
+    var list = [];
+    for (var i = 0; i < 40; i++) {
+      var value = cards && cards[i] != null ? Number(cards[i]) : 0;
+      // 0 档显示为空，突出占位提示「0」，避免 40 个输入框全部显示 0
+      list.push({ gate: i + 1, cards: isNaN(value) || value <= 0 ? "" : value });
+    }
+    return list;
+  },
   openGearConfig(e) {
     var that = this;
     var deviceId = e.currentTarget.dataset.id;
@@ -1038,6 +1051,8 @@ Page({
       gearGrid: [],
       gearTabIndex: 0,
       gearCurrentType: 0,
+      gearIsCustom: false,
+      gearCustomList: that.buildGearCustomList([]),
     });
     wx.showLoading({ title: "加载中..." });
     http.request(
@@ -1050,19 +1065,26 @@ Page({
       function success(info) {
         wx.hideLoading();
         if (info.code == 0) {
-          var plays = info.data.plays || [];
+          var gearType = info.data.gearType || 1;
+          var plays = (info.data.plays || []).slice();
+          // 前端追加「自定义」页签，档位由用户自行填写
+          plays.push({ type: 4, name: "自定义", brand: "", gearCount: 40, gears: [] });
           var index = 0;
           for (var i = 0; i < plays.length; i++) {
-            if (plays[i].type === info.data.gearType) {
+            if (plays[i].type === gearType) {
               index = i;
               break;
             }
           }
+          var play = plays[index];
+          var isCustom = !!(play && play.type === 4);
           that.setData({
             gearPlays: plays,
-            gearCurrentType: info.data.gearType || 0,
+            gearCurrentType: gearType,
             gearTabIndex: index,
-            gearGrid: plays[index] ? plays[index].gears : [],
+            gearIsCustom: isCustom,
+            gearGrid: play && !isCustom ? play.gears || [] : [],
+            gearCustomList: that.buildGearCustomList(info.data.customGears || []),
           });
         } else {
           that.setData({ showGearConfig: false });
@@ -1079,9 +1101,57 @@ Page({
   selectGearTab(e) {
     var index = Number(e.currentTarget.dataset.index);
     var play = this.data.gearPlays[index];
+    var isCustom = !!(play && play.type === 4);
     this.setData({
       gearTabIndex: index,
-      gearGrid: play ? play.gears : [],
+      gearIsCustom: isCustom,
+      gearGrid: play && !isCustom ? play.gears || [] : [],
+    });
+  },
+  onCustomCardsInput(e) {
+    var index = Number(e.currentTarget.dataset.index);
+    var raw = (e.detail.value || "").replace(/[^\d]/g, "");
+    if (raw.length > 3) {
+      raw = raw.slice(0, 3);
+    }
+    this.setData({
+      ["gearCustomList[" + index + "].cards"]: raw,
+    });
+  },
+  // 扫后台「调档二维码」，把 40 个牌数自动填入自定义档位（填充后仍可手动修改）
+  scanGearQrcode() {
+    var that = this;
+    wx.scanCode({
+      onlyFromCamera: false,
+      scanType: ["qrCode"],
+      success: function (res) {
+        var text = res && res.result ? String(res.result).trim() : "";
+        var items = text.split(/[,，;；\s]+/).filter(function (item) {
+          return item !== "";
+        });
+        if (items.length !== 40) {
+          wx.showToast({ title: "该二维码不是40档档位表", icon: "none" });
+          return;
+        }
+        var cards = [];
+        for (var i = 0; i < items.length; i++) {
+          if (!/^\d+$/.test(items[i]) || Number(items[i]) > 200) {
+            wx.showToast({ title: "第" + (i + 1) + "档数据不合法", icon: "none" });
+            return;
+          }
+          cards.push(String(Number(items[i])));
+        }
+        var list = [];
+        for (var g = 0; g < 40; g++) {
+          // 0 表示主板不支持该档位，输入框统一显示为空
+          list.push({ gate: g + 1, cards: cards[g] === "0" ? "" : cards[g] });
+        }
+        that.setData({ gearCustomList: list });
+        wx.showToast({ title: "已填充，可手动修改", icon: "success" });
+      },
+      fail: function () {
+        // 用户取消扫码，不提示
+      },
     });
   },
   closeGearConfig() {
@@ -1089,6 +1159,8 @@ Page({
       showGearConfig: false,
       gearPlays: [],
       gearGrid: [],
+      gearIsCustom: false,
+      gearCustomList: [],
     });
   },
   saveGearConfig() {
@@ -1097,21 +1169,48 @@ Page({
     if (!play || that.data.gearSaving) {
       return;
     }
+    var params = {
+      deviceId: that.data.gearDeviceId,
+      gearType: play.type,
+    };
+    if (play.type === 4) {
+      var list = that.data.gearCustomList || [];
+      var customGears = [];
+      var hasValid = false;
+      for (var i = 0; i < list.length; i++) {
+        var raw = list[i].cards;
+        var value = raw === "" || raw == null ? 0 : parseInt(raw, 10);
+        if (isNaN(value) || value < 0 || value > 200) {
+          wx.showToast({ title: i + 1 + "档牌数不合法", icon: "none" });
+          return;
+        }
+        customGears.push(value);
+        if (value > 0) {
+          hasValid = true;
+        }
+      }
+      if (customGears.length !== 40) {
+        wx.showToast({ title: "自定义档位需共40档", icon: "none" });
+        return;
+      }
+      if (!hasValid) {
+        wx.showToast({ title: "请至少填写一个档位的牌数", icon: "none" });
+        return;
+      }
+      params.customGears = customGears;
+    }
     that.setData({ gearSaving: true });
     http.request(
       "/member/device/saveGearConfig",
       "1",
       "post",
-      {
-        deviceId: that.data.gearDeviceId,
-        gearType: play.type,
-      },
+      params,
       app.globalData.userDatatoken.accessToken,
       "",
       function success(info) {
         that.setData({ gearSaving: false });
         if (info.code == 0) {
-          wx.showToast({ title: "已切换为" + play.name, icon: "success" });
+          wx.showToast({ title: play.type === 4 ? "保存成功" : "已切换为" + play.name, icon: "success" });
           that.closeGearConfig();
           that.getDeviceList("refresh");
         } else {
@@ -1121,6 +1220,73 @@ Page({
       function fail() {
         that.setData({ gearSaving: false });
         wx.showToast({ title: "保存失败", icon: "error" });
+      }
+    );
+  },
+  /**
+   * 刷新调档模块配置
+   * 把本地已保存的玩法与档位表重新上传 IOT，由 IOT 按档位表判定玩法并下发设备，
+   * 用于设备/平台数据不一致时的一次性对齐（不改动用户已保存的配置）
+   */
+  refreshGearConfig(e) {
+    var that = this;
+    var deviceId = e.currentTarget.dataset.id;
+    if (!deviceId || that.data.gearRefreshing) {
+      return;
+    }
+    that.setData({ gearRefreshing: true });
+    wx.showLoading({ title: "同步中", mask: true });
+    http.request(
+      "/member/device/getGearConfig?deviceId=" + deviceId,
+      "1",
+      "get",
+      {},
+      app.globalData.userDatatoken.accessToken,
+      "",
+      function success(info) {
+        if (info.code != 0) {
+          wx.hideLoading();
+          that.setData({ gearRefreshing: false });
+          wx.showModal({ content: info.msg, showCancel: false });
+          return;
+        }
+        var data = info.data || {};
+        var gearType = data.gearType || 1;
+        var params = {
+          deviceId: deviceId,
+          gearType: gearType,
+        };
+        // 自定义玩法需要带上 40 档表，其余玩法由服务端按预置档位表补全后上传
+        if (gearType === 4) {
+          params.customGears = data.customGears || [];
+        }
+        http.request(
+          "/member/device/saveGearConfig",
+          "1",
+          "post",
+          params,
+          app.globalData.userDatatoken.accessToken,
+          "",
+          function resSuccess(res) {
+            wx.hideLoading();
+            that.setData({ gearRefreshing: false });
+            if (res.code == 0) {
+              wx.showToast({ title: "已同步到设备", icon: "success" });
+            } else {
+              wx.showModal({ content: res.msg, showCancel: false });
+            }
+          },
+          function resFail() {
+            wx.hideLoading();
+            that.setData({ gearRefreshing: false });
+            wx.showToast({ title: "同步失败", icon: "error" });
+          }
+        );
+      },
+      function fail() {
+        wx.hideLoading();
+        that.setData({ gearRefreshing: false });
+        wx.showToast({ title: "获取配置失败", icon: "error" });
       }
     );
   },

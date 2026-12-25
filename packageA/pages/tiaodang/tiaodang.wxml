@@ -1,69 +1,32 @@
 <view class="page">
-  <!-- 房间 & 玩法信息 -->
-  <view class="header">
-    <view class="header-top">
-      <view class="room-info">
-        <view class="room-name">{{roomName}}</view>
-        <view class="store-name" wx:if="{{storeName}}">{{storeName}}</view>
-      </view>
-      <view class="play-badge" wx:if="{{play}}">
-        <view class="play-name">{{play.name}}</view>
-        <view class="play-brand">{{play.brand}}</view>
-      </view>
-    </view>
-  </view>
-
-  <!-- 方数 -->
-  <view class="sides-bar">
-    <view
-      wx:for="{{groups}}"
-      wx:key="sides"
-      class="side-item {{activeSides === item.sides ? 'on' : ''}}"
-      data-index="{{index}}"
-      bind:tap="selectSides"
-    >
-      <view class="side-label">{{item.label}}</view>
-      <view class="side-count">{{item.gears.length}} 种</view>
-    </view>
-  </view>
-
-  <!-- 玩法 -->
   <scroll-view class="content" scroll-y>
-    <view class="content-head">
-      <text class="content-title">{{activeLabel}}玩法</text>
-      <text class="content-count">共 {{gears.length}} 种</text>
+    <view class="section-head">
+      <text class="section-title">选择档位</text>
+      <text class="section-tip">共 {{gears.length}} 档</text>
     </view>
 
     <view class="empty" wx:if="{{loading}}">加载中...</view>
-    <block wx:elif="{{gears.length}}">
+    <view class="gear-grid" wx:elif="{{gears.length}}">
       <view
         wx:for="{{gears}}"
         wx:key="gate"
-        class="plan-card {{activeGate === item.gate ? 'on' : ''}}"
+        class="gear-cell {{activeGate === item.gate ? 'on' : ''}}"
         data-index="{{index}}"
         bind:tap="selectGear"
       >
-        <view class="plan-title">
-          <text>{{item.cards}}</text>
-          <text class="plan-unit">张</text>
-          <text class="plan-gate">{{item.gate}}档</text>
-        </view>
-        <view class="plan-row">
-          <text class="row-label">墩数</text>
-          <text class="row-value">{{item.stacksText}}</text>
-        </view>
-        <view class="plan-row">
-          <text class="row-label">描述</text>
-          <text class="row-value">{{item.desc}}</text>
-        </view>
-        <view class="check"></view>
+        <view class="gear-badge" wx:if="{{activeGate === item.gate}}">✓</view>
+        <view class="gear-gate">{{item.gate}}<text class="gear-unit">档</text></view>
+        <view class="gear-cards">{{item.cards}}张</view>
       </view>
-    </block>
-    <view class="empty" wx:else>该方数下暂无玩法</view>
+    </view>
+    <view class="empty" wx:else>暂无可用档位，请先在设备管理中配置玩法</view>
+
+    <view class="safety-tip">调档期间请勿洗牌，调档完成后请取出多余麻将牌并妥善放置</view>
   </scroll-view>
 
   <!-- 底部确认 -->
   <view class="footer">
+    <view class="footer-selected" wx:if="{{selectedText}}">已选 {{selectedText}}</view>
     <view
       class="confirm-btn {{activeGate && !submitting ? '' : 'disabled'}}"
       bind:tap="submit"
