@@ -160,6 +160,9 @@ Page({
               roomName: info.data.roomName,
               roomCallName: info.data.roomCallName,
               jumpClear: info.data.jumpClear,
+              // 是否可预订：必须回显，否则每次进页面都会显示"开"，且改其它字段保存时会把值重置为 true
+              // 历史数据可能为 null，按"可预订"处理，与原 data 默认值保持一致
+              reserve: info.data.reserve === false ? false : true,
               type: info.data.type,
               roomClass: info.data.roomClass,
               price: info.data.price,
